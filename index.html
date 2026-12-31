@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>マチュピチュ石合わせ 試作1</title>
+<meta name="claude:search" content="縦画面の3D石合わせパズルの試作。石を下へ引いて下ろし、すき間から漏れる朝日を見て、上へはじいて底を返し、白い所を指でこすって削る。光が消えたら終わり。夜明け前の青い空と石の壁。Inca stone fitting puzzle game prototype.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&display=swap">
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{color-scheme:dark;background:#0b1526;color:#f4eee2;font:500 17px/1.5 "Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+header{position:fixed;inset:0 0 auto;padding:14px 18px;display:flex;justify-content:space-between;pointer-events:none;font-size:15px;text-shadow:0 1px 6px #0009}
+header b{font-size:22px;font-weight:700;margin:0 3px;font-variant-numeric:tabular-nums}
+#msg{position:fixed;inset:auto 0 5%;padding:0 18px;text-align:center;pointer-events:none;text-shadow:0 1px 8px #000c}
+#line{margin:0 0 6px;font-size:22px;font-weight:700;line-height:1.35;opacity:0}#line.on{opacity:1;transition:opacity .5s}
+#hint{margin:0;min-height:1.5em}
+#pull{display:none;margin:0 auto 4px;width:44px}
+[data-state=flipped] #pull{display:block}
+#end{position:fixed;inset:auto 0 0;padding:26px 20px 7%;text-align:center;background:linear-gradient(#0b152600,#0b1526e6 34%);animation:in 1.2s both}#end[hidden]{display:none}
+#end p{margin:0 0 4px}#end h1{margin:0 0 10px;font-size:32px;line-height:1.2}
+#again{margin-top:14px;min-height:48px;padding:0 34px;border:0;border-radius:4px;background:#f4d9a4;color:#1a1c26;font-family:inherit;font-size:18px;font-weight:700}
+#again:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@keyframes in{from{opacity:0}}@media(prefers-reduced-motion:reduce){#end{animation:none}}
+</style></head><body>
+<canvas id="view" aria-label="石の壁。指で石を動かす"></canvas>
+<header><span>上げ下ろし<b id="lifts">0</b>回</span><span>いちばん広いすき間<b id="gap">–</b>ミリ</span></header>
+<div id="msg" aria-live="polite"><p id="line"></p><svg id="pull" viewBox="0 0 44 26" fill="none" stroke="#f4d9a4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3l12 9 12-9M10 14l12 9 12-9"/></svg><p id="hint">石を用意しています</p></div>
+<section id="end" hidden><h1>光が、消えた</h1><p>上げ下ろし <span id="rLifts"></span>回、<span id="rTime"></span>秒</p><p>削った厚み 平均<span id="rCut"></span>ミリ</p><button id="again" type="button">もう一度</button></section>
+<script>addEventListener('error',e=>{document.getElementById('hint').textContent='読み込めませんでした。ページを開き直してください'})</script>
+<script type="module" src="js/main.js"></script>
+</body></html>
