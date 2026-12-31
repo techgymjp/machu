@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>霧の案内人 試作1</title>
+<meta name="claude:search" content="霧におおわれたマチュピチュで、指で霧を一瞬だけ晴らして道を覚え、旅人を聖なる広場まで案内する3Dゲームの試作。Fog guide memory path game in Machu Picchu.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&display=swap">
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{color-scheme:light;background:#c9ced2;color:#26323a;font:500 17px/1.5 "Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;opacity:0;transition:opacity .8s}.ready #view{opacity:1}
+header{position:fixed;inset:0 0 auto;padding:12px 18px 24px;background:linear-gradient(#e6eaedd9,#e6eaed00);pointer-events:none;opacity:0;transition:opacity .4s}[data-state=play] header,[data-state=intro] header{opacity:1}
+header b{font-size:26px;font-variant-numeric:tabular-nums;margin:0 3px}
+#bar{height:8px;margin-top:4px;border-radius:4px;background:#26323a33;overflow:hidden}#breath{height:100%;background:#26323a;transform-origin:left}
+#msg{position:fixed;inset:auto 0 6%;padding:0 18px;text-align:center;pointer-events:none;text-shadow:0 0 12px #fff,0 0 4px #fff}
+#line{margin:0;font-size:22px;font-weight:700;line-height:1.4}#hint{margin:2px 0 0}
+#end{position:fixed;inset:auto 0 0;padding:70px 20px 7%;text-align:center;color:#fbf7ee;background:linear-gradient(#0c131a00,#0c131ad9 45%);animation:in 1s both}#end[hidden]{display:none}#end h1{margin:0 0 6px;font-size:34px;line-height:1.2}#end p{margin:0}
+#again{margin-top:14px;min-height:48px;padding:0 34px;border:0;border-radius:4px;background:#f3e3b8;color:#1b1d1a;font-family:inherit;font-size:18px;font-weight:700}#again:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@keyframes in{from{opacity:0}}@media(prefers-reduced-motion:reduce){#end{animation:none}}
+</style></head><body>
+<canvas id="view" aria-label="霧におおわれた町。指で霧を晴らし、旅人に道を教える"></canvas>
+<header><div>広場まで<b id="left"></b>メートル</div><div>息</div><div id="bar"><div id="breath"></div></div></header>
+<div id="msg" aria-live="polite"><p id="line"></p><p id="hint">町を用意しています</p></div>
+<section id="end" hidden><h1>霧が、晴れた</h1><p><span id="rTime"></span>秒、踏み外し<span id="rFalls"></span>回</p><p id="rBest"></p><button id="again" type="button">もう一度</button><p style="font-size:13px;margin-top:12px;opacity:.85">配置 © <a style="color:inherit" href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>　標高 NASA SRTM</p></section>
+<script type="module" src="js/kiri.js"></script>
+</body></html>

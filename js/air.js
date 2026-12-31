@@ -3,12 +3,15 @@ import * as THREE from '../vendor/three.module.min.js';
 const NOISE = `float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){return vn(p)*.5+vn(p*2.03+7.)*.25+vn(p*4.1+3.)*.125+vn(p*8.3+1.)*.0625;}`;
-export const U = { sunDir: { value: new THREE.Vector3(0, 1, 0) }, haze: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, zen: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() }, mist: { value: 0.5 }, time: { value: 0 } };
-const AIR = `uniform vec3 sunDir,haze,glow; uniform float mist; varying vec3 vWp;
+export const U = { sunDir: { value: new THREE.Vector3(0, 1, 0) }, haze: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, zen: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() }, mist: { value: 0.5 }, time: { value: 0 },
+  fogOn: { value: 0 }, fogTop: { value: 0 }, fogBox: { value: new THREE.Vector4(0, 0, 1, 1) }, fogCol: { value: new THREE.Color(1, 1, 1) }, clearTex: { value: null } };   // 町をおおう霧（ゲーム用）
+const AIR = `uniform vec3 sunDir,haze,glow; uniform float mist,fogOn,fogTop; uniform vec4 fogBox; uniform vec3 fogCol; uniform sampler2D clearTex; varying vec3 vWp;
 vec3 airMix(vec3 c){ vec3 r=vWp-cameraPosition; float d=length(r); vec3 v=r/d; float s=max(0.,dot(v,sunDir));
   float f=1.-exp(-d*(.00005+.00011*mist)); float y0=cameraPosition.y,y1=vWp.y,k=.0062;            // 谷ほど濃い霧
   float a=exp(-(y0+190.)*k),b=exp(-(y1+190.)*k),dy=(y1-y0)*k; float m=abs(dy)<.001?a:(a-b)/dy; f=1.-(1.-f)*exp(-m*d*.00125*mist);
-  return mix(c,haze+glow*(pow(s,6.)*.55+pow(s,40.)*.6),clamp(f,0.,1.)); }`;
+  c=mix(c,haze+glow*(pow(s,6.)*.55+pow(s,40.)*.6),clamp(f,0.,1.));
+  if(fogOn>0.){ float cl=smoothstep(0.,.55,texture2D(clearTex,(vWp.xz-fogBox.xy)/fogBox.zw).r); c=mix(c,fogCol*vec3(.76,.81,.87),(1.-cl)*smoothstep(fogTop+12.,fogTop-10.,vWp.y)*fogOn*.985); }
+  return c; }`;
 export function air(mat, extra) {
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
@@ -56,4 +59,23 @@ export function sunAt(h) {
   const la = -13.163 * Math.PI / 180, de = 23.44 * Math.PI / 180, H = (h - 12) * 15 * Math.PI / 180;
   const up = Math.sin(la) * Math.sin(de) + Math.cos(la) * Math.cos(de) * Math.cos(H), east = -Math.cos(de) * Math.sin(H), north = Math.cos(la) * Math.sin(de) - Math.sin(la) * Math.cos(de) * Math.cos(H);
   return new THREE.Vector3(east, up, -north);
+}
+
+// 町をおおう霧の層。なでた所は、見る人の目から地面までが晴れる
+export function fogLayers(gm, n = 4) {
+  const g = new THREE.Group(), geo = new THREE.PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2);
+  for (let i = 0; i < n; i++) { const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...U, gm: { value: gm }, lay: { value: i / (n - 1) }, ty: g.ty ||= { value: 0 } },
+    vertexShader: `varying vec3 w; void main(){ w=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
+    fragmentShader: `uniform sampler2D gm,clearTex; uniform float lay,ty,time,fogOn; uniform vec4 fogBox; uniform vec3 fogCol,sunCol,glow; varying vec3 w;
+      float puffs(vec2 p){ float a=texture2D(gm,p/120.+lay*.37).a, b=texture2D(gm,p.yx/64.-lay*.61+a*.06).a, c=texture2D(gm,p/21.+lay*.2+b*.05).b; return a*.5+b*.36+c*.2; }
+      void main(){
+      vec3 v=w-cameraPosition; vec3 q=v.y<-.01?w+v*((w.y-ty)/-v.y):w; float c=texture2D(clearTex,(q.xz-fogBox.xy)/fogBox.zw).g;
+      vec2 p=w.xz+vec2(time*1.6,-time*.7)*(1.+lay); vec2 e=vec2(5.5,-5.5);
+      float n=puffs(p),lit=clamp(.5+(n-puffs(p+e))*8.,0.,1.);
+      float d=(1.-c)*1.25-.12+(n-.5)*1.1*smoothstep(0.,.35,c)*smoothstep(1.02,.6,c); float al=smoothstep(.05,.75,d)*mix(.22,.98,smoothstep(.22,.7,n))*mix(1.,.72,lay)*fogOn;
+      al*=smoothstep(700.,300.,length(v.xz)); gl_FragColor=vec4(fogCol*mix(vec3(.33,.40,.50),vec3(1.12,1.04,.93),clamp(lit*.8+(n-.5)*.7+.12,0.,1.)),clamp(al,0.,1.));
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` })); m.position.y = 2 + i * 3.6; m.renderOrder = 10 + i; m.frustumCulled = false; g.add(m); }
+  return g;
 }
