@@ -25,8 +25,8 @@ test('白い所は、何度こすっても1.5ミリの線より深く一気に�
 });
 test('白くない所をこすると、そこのすき間が広がり、戻らない', () => {
   const j = new Joint(); j.seat();
-  const k = j.gap.indexOf(j.maxGap), x = (k % j.nx) * CFG.cell - CFG.width / 2, z = Math.floor(k / j.nx) * CFG.cell - CFG.depth / 2;
-  assert.equal(j.mark[k], 0);
+  const k = j.gap.indexOf(Math.max(...j.gap)), x = (k % j.nx) * CFG.cell - CFG.width / 2, z = Math.floor(k / j.nx) * CFG.cell - CFG.depth / 2;
+  assert.ok(k >= 0); assert.equal(j.mark[k], 0);
   j.rub(x, z, 40);
   assert.ok(j.seat() > CFG.startMaxGap + 0.05);
 });
