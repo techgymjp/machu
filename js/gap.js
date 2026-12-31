@@ -3,7 +3,7 @@
 import { CFG } from './config.js';
 const EPS = 1e-4;
 
-function noise2(seed) {
+export function noise2(seed) {
   const h = (x, y) => {
     let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(seed, 1274126177);
     n = Math.imul(n ^ (n >>> 13), 1103515245);

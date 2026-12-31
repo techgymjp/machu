@@ -1,7 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { CFG } from './config.js';
-import { Joint } from './gap.js';
-import { graniteMaps, block, tableFace } from './stone.js';
+import { Joint, noise2 } from './gap.js';
+import { graniteMaps, stoneMaterial, GLSL_NOISE, block, tableFace } from './stone.js';
 import { Leak } from './light.js';
 import { Sound } from './sound.js';
 
@@ -11,23 +11,28 @@ const joint = new Joint(), sound = new Sound();
 
 // ---- 場面 ----
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 50, 6000);
-const hemi = new THREE.HemisphereLight(0x8fb0e8, 0x5a4236, 1.5), key = new THREE.DirectionalLight(0xbdd0ff, 1.7), rim = new THREE.DirectionalLight(0xffa552, 1.6);
-key.position.set(-500, 700, 600); rim.position.set(150, 420, -600); scene.add(hemi, key, rim);
+const hemi = new THREE.HemisphereLight(0xa3b4d2, 0x6a5a4c, 1.7), key = new THREE.DirectionalLight(0xccd3e2, 3.2), rim = new THREE.DirectionalLight(0xffa552, 1.6);
+key.position.set(-620, 640, 520); key.castShadow = true; key.shadow.mapSize.set(1536, 1536); key.shadow.bias = -0.003; key.shadow.radius = 5;
+Object.assign(key.shadow.camera, { left: -620, right: 620, top: 560, bottom: -620, near: 200, far: 2200 }); rim.position.set(150, 420, -600); scene.add(hemi, key, rim);
 
 const sky = new THREE.Mesh(new THREE.PlaneGeometry(6000, 4000), new THREE.ShaderMaterial({
-  depthWrite: false, uniforms: { day: { value: 0 } },
+  depthWrite: false, uniforms: { day: { value: 0 }, time: { value: 0 } },
   vertexShader: `varying vec3 p; void main(){ p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-  fragmentShader: `uniform float day; varying vec3 p; void main(){ float h=clamp((p.y+150.)/1150.,0.,1.);
+  fragmentShader: `uniform float day,time; varying vec3 p; ${GLSL_NOISE} void main(){ float h=clamp((p.y+150.)/1150.,0.,1.);
     vec3 top=mix(vec3(.018,.04,.11),vec3(.13,.30,.52),day), mid=mix(vec3(.05,.12,.25),vec3(.50,.62,.72),day), low=mix(vec3(.42,.27,.24),vec3(1.,.78,.52),day);
     vec3 c=mix(low,mid,smoothstep(0.,.42,h)); c=mix(c,top,smoothstep(.3,1.,h));
-    float s=length((p.xy-vec2(40.,20.))*vec2(1.,1.25)); c+=vec3(1.,.62,.3)*exp(-s/190.)*.9+vec3(1.,.85,.6)*smoothstep(75.,55.,s);
+    vec2 cq=vec2(p.x*.0016+time*.004,p.y*.006); float cl=fbm(cq*1.6+fbm(cq*3.)*1.3);   // 朝日を下から受ける薄い雲
+    vec3 cc=mix(mix(vec3(.10,.13,.22),vec3(.80,.80,.82),day),mix(vec3(.62,.36,.27),vec3(1.,.86,.70),day),exp(-h*3.2));
+    c=mix(c,cc,smoothstep(.42,.72,cl)*.55*smoothstep(.0,.12,h));
+    float s=length((p.xy-vec2(40.,20.))*vec2(1.,1.25)); c+=vec3(1.,.62,.3)*exp(-s/190.)*.9+vec3(1.,.85,.6)*smoothstep(78.,46.,s);
     c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9,78.2)))*43758.5)-.5)/255.; gl_FragColor=vec4(c,1.); }` }));
 sky.position.set(0, 0, -900); scene.add(sky);
 
 const maps = graniteMaps();
-const stoneMat = new THREE.MeshStandardMaterial({ map: maps.map, bumpMap: maps.bump, bumpScale: 2.2, roughness: 0.93, vertexColors: true, side: THREE.DoubleSide });
+const leak = new Leak(joint, scene, GROUND), stoneMat = stoneMaterial(maps, leak.tex);
 const at = (table, x, z) => { const i = clamp(Math.round((x + W) / CFG.cell), 0, joint.nx - 1), j = clamp(Math.round((z + D) / CFG.cell), 0, joint.nz - 1); return table[j * joint.nx + i] * E; };
 const fade = x => Math.exp(-(Math.max(0, Math.abs(x) - W) / 90));
 const lowerTop = (x, z) => at(joint.lower, x, z) * fade(x);
@@ -35,14 +40,31 @@ const flat = y => () => y;
 // 下の段、左右の石（動かない）
 [[-560, -W - 55], [-W - 55, W + 70], [W + 70, 560]].forEach(([x0, x1], n) => scene.add(block({ x0, x1, zf: D, zb: -D, low: flat(GROUND), high: lowerTop, nu: n === 1 ? 110 : 40, mat: stoneMat, tint: [[0.4, 0.4, 0.4], [0.42, 0.41, 0.4], [0.38, 0.385, 0.39]][n], id: n + 1 })));
 [[-W - 215, -W], [W, W + 190], [-W - 480, -W - 215], [W + 190, W + 480]].forEach(([x0, x1], n) => scene.add(block({ x0, x1, zf: D, zb: -D, low: lowerTop, high: flat(H + [6, -5, -2, 3][n]), mat: stoneMat, tint: [[0.39, 0.385, 0.38], [0.43, 0.42, 0.41], [0.41, 0.4, 0.4], [0.4, 0.4, 0.4]][n], id: n + 4 })));
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 1400), new THREE.MeshStandardMaterial({ color: 0x2b2a2e, roughness: 1, bumpMap: maps.bump, bumpScale: 3 }));
-ground.rotation.x = -Math.PI / 2; ground.position.set(0, GROUND, 500); scene.add(ground);
+// 地面：土と小石、壁ぎわの草
+const soil = new THREE.PlaneGeometry(1500, 700, 150, 70), sn = noise2(77);
+soil.rotateX(-Math.PI / 2);
+{ const P = soil.attributes.position, C = new Float32Array(P.count * 3);
+  for (let k = 0; k < P.count; k++) { const x = P.getX(k), z = P.getZ(k), n = sn(x * 0.02 + 50, z * 0.02 + 50), m = sn(x * 0.09 + 20, z * 0.09 + 20);
+    P.setY(k, (n - 0.5) * 9 + (m - 0.5) * 4 - 3); const g = Math.min(1, Math.max(0, n * 1.6 - 0.45)); C.set([0.34 - 0.14 * g + m * 0.1, 0.27 - 0.02 * g + m * 0.09, 0.2 - 0.08 * g + m * 0.06], k * 3); }
+  soil.setAttribute('color', new THREE.BufferAttribute(C, 3)); soil.computeVertexNormals(); const U = soil.attributes.uv; for (let k = 0; k < U.count; k++) U.setXY(k, P.getX(k) / 210, P.getZ(k) / 210); }
+const ground = new THREE.Mesh(soil, new THREE.MeshStandardMaterial({ map: maps.map, normalMap: maps.normal, normalScale: new THREE.Vector2(1.6, 1.6), vertexColors: true, roughness: 1 }));
+ground.position.set(0, GROUND, D + 330); ground.receiveShadow = true; scene.add(ground);
+{ let q = 5; const R = () => (q = (q * 16807) % 2147483647) / 2147483647, o = new THREE.Object3D(), col = new THREE.Color();
+  const scatter = (geo, mat, n, put) => { const m = new THREE.InstancedMesh(geo, mat, n); for (let i = 0; i < n; i++) { put(o, col, i); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, col); } m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m; };
+  const blade = new THREE.BufferGeometry();
+  blade.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, -0.38, 0.4, 0.05, 0.38, 0.4, 0.05, -0.22, 0.75, 0.18, 0.22, 0.75, 0.18, 0, 1, 0.38], 3));
+  blade.setAttribute('normal', new THREE.Float32BufferAttribute(Array(7).fill([0, 0.8, 0.6]).flat(), 3)); blade.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5, 4, 5, 6]);
+  let cx = 0, cz = 0, tall = 1;
+  scatter(blade, new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide }), 2600, (o, c, i) => {
+    if (i % 13 === 0) { cx = (R() - 0.5) * 1000; const edge = R() < 0.62; cz = edge ? D + 12 + R() * 14 : D + 30 + R() * 260; tall = edge ? 0.7 + R() * 0.8 : 0.35 + R() * 0.5; }
+    o.position.set(cx + (R() - 0.5) * 26, GROUND - 5, cz + (R() - 0.5) * 14); o.rotation.set((R() - 0.3) * 0.5, R() * 6.3, (R() - 0.5) * 0.7); o.scale.set(1.6 + R() * 1.6, (14 + R() * 26) * tall, 24);
+    c.setHSL(0.17 + R() * 0.07, 0.24 + R() * 0.16, 0.13 + R() * 0.14); });
+  const peb = scatter(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ map: maps.map, roughness: 1 }), 170, (o, c) => { const r = 1.5 + R() * R() * 9; o.position.set((R() - 0.5) * 800, GROUND - 2, D + 18 + R() * 290); o.rotation.set(R() * 6, R() * 6, R() * 6); o.scale.set(r, r * 0.6, r * 0.85); c.setScalar(0.5 + R() * 0.5); }); peb.castShadow = true; }
 
 // 合わせる石。中心で回るように、入れ子にする
 const stone = new THREE.Group(), body = new THREE.Group(); body.position.y = -H / 2; stone.add(body); scene.add(stone);
 const shell = block({ x0: -W, x1: W, zf: D, zb: -D, low: (x, z) => at(joint.bottom, x, z), high: flat(H), nu: joint.nx, mat: stoneMat, tint: [0.45, 0.44, 0.42], id: 9 });
 const bottom = tableFace(joint, joint.bottom, stoneMat); body.add(shell, bottom);
-const leak = new Leak(joint, scene, GROUND);
 
 // ---- 粉 ----
 const NP = 420, dust = { p: new Float32Array(NP * 3), v: new Float32Array(NP * 3), a: new Float32Array(NP), s: new Float32Array(NP), i: 0 };
@@ -116,7 +138,7 @@ function raise() {
 
 // ---- 指 ----
 const ray = new THREE.Raycaster(), inv = new THREE.Matrix4(), hit = new THREE.Vector3(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-let ptr = null, rubSpeed = 0, rubWhite = false, dirty = false;
+let clock = 0, ptr = null, rubSpeed = 0, rubWhite = false, dirty = false;
 function faceAt(cx, cy) {
   const b = renderer.domElement.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((cx - b.left) / b.width * 2 - 1, 1 - (cy - b.top) / b.height * 2), camera);
   body.updateWorldMatrix(true, false); const r = ray.ray.clone().applyMatrix4(inv.copy(body.matrixWorld).invert());
@@ -162,9 +184,10 @@ view.addEventListener('pointerup', release); view.addEventListener('pointercance
 $('again').addEventListener('click', reset);
 
 // ---- 画面の大きさ ----
+let quality = 1, slow = 0, frames = 0;
 function resize() {
   const w = innerWidth, h = innerHeight; if (!w || !h) return;
-  const q = Math.min(devicePixelRatio || 1, 2); renderer.setPixelRatio(q); renderer.setSize(w, h, false);
+  const q = Math.min(devicePixelRatio || 1, 2) * quality; renderer.setPixelRatio(q); renderer.setSize(w, h, false);
   camera.aspect = w / h; const tan = Math.tan(camera.fov * Math.PI / 360);
   const dist = Math.max(320 / (2 * tan * camera.aspect), 640 / (2 * tan));
   camera.position.set(0, 150, D + dist); camera.lookAt(0, 40, D); camera.updateProjectionMatrix();
@@ -183,7 +206,7 @@ function step(dt) {
   if (state === 'settle') settle(dt);
   if (state === 'silent') { finalT += dt; if (finalT >= CFG.silence) { setState('done'); sound.unhush(); sound.dawn(); dayTo = 1; $('rTime').textContent = Math.round(took); $('rLifts').textContent = lifts; $('rCut').textContent = joint.carved().toFixed(1); $('end').hidden = false; } }
   if (state !== 'silent') day += (dayTo - day) * (1 - Math.exp(-dt * 1.3));
-  sky.material.uniforms.day.value = day; hemi.intensity = 1.5 + day * 1.1; key.intensity = 1.7 + day * 1.1;
+  sky.material.uniforms.day.value = day; hemi.intensity = 0.75 + day * 1.3; key.intensity = 1.25 + day * 2.5; clock += dt; sky.material.uniforms.time.value = leak.time.value = clock;
   pose(); const near = clamp((t - HOVER) / (1 - HOVER));
   flux = leak.update(liftMM, state === 'settle' ? 1 : 1 - 0.75 * near);
   // 最後の1本が消えた瞬間：残りのしずみを待たずに、音を止める
@@ -192,8 +215,10 @@ function step(dt) {
   rubSpeed *= Math.exp(-dt * 14); if (state === 'flipped') sound.rub(rubSpeed, rubWhite); else if (state === 'move') sound.rub(0, false);
   moveDust(dt);
 }
-function frame(now) { const dt = Math.min(0.05, (now - prev) / 1000); prev = now; step(dt); renderer.render(scene, camera); requestAnimationFrame(frame); }
+// 重い端末では、なめらかさを優先して画面の細かさを下げる
+function tune(ms) { if (document.hidden || ms > 400) return; frames++; slow += ms; if (frames < 45) return; const avg = slow / frames; frames = slow = 0; if (avg > 24 && quality > 0.5) { quality = Math.max(0.5, quality * 0.8); resize(); } }
+function frame(now) { tune(now - prev); const dt = Math.min(0.05, (now - prev) / 1000); prev = now; step(dt); renderer.render(scene, camera); requestAnimationFrame(frame); }
 document.addEventListener('visibilitychange', () => { const c = sound.ctx; if (c) document.hidden ? c.suspend() : c.resume(); });
 reset(); requestAnimationFrame(frame);
 window.machu = { joint, CFG, get state() { return state; }, get flux() { return flux; }, get lifts() { return lifts; },
-  screen(x, z) { body.updateWorldMatrix(true, false); const v = body.localToWorld(new THREE.Vector3(x, 0, z)).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; } };
+  jump(n) { while (n--) { joint.seat(); joint.clearMarks(); } bottom.refresh(joint.mark, joint.start); }, screen(x, z) { body.updateWorldMatrix(true, false); const v = body.localToWorld(new THREE.Vector3(x, 0, z)).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; } };
