@@ -1,18 +1,24 @@
-# マチュピチュ（仮）
+# マチュピチュ
 
-石のすき間から漏れる光を、こすって消す。縦画面の3Dゲーム。今は**段階1（四角い石1個）の試作**。
+実測の標高と遺構の配置から組み立てた、マチュピチュの3D再現。ゲームの内容は検討中。
 
 - 動かす：`npm start` を実行し、http://localhost:8000 を開く（ビルド不要）
-- 計算のテスト：`npm test`
+- `index.html`：町の再現　`stone.html`：最初の試作（石のすき間の光を消す。中止）
+- テスト：`npm test`（最初の試作の計算）
 
 | ファイル | 中身 |
 |---|---|
-| `js/config.js` | 調整する数字のすべて |
-| `js/gap.js` | すき間の計算（画面に触らない） |
-| `js/light.js` | 漏れる光。すき間の広さだけで太さと強さが決まる |
-| `js/stone.js` | 石の形と見た目（花こう岩の模様も計算で作る。写真は使わない） |
-| `js/sound.js` | 音（すべて合成） |
-| `js/main.js` | 操作、進み方、場面 |
-| `vendor/` | Three.js 0.180.0（MIT） |
+| `tools/build_data.py` | 標高と配置を取得し、`data/site.json` を作る |
+| `js/site.js` | 山、段々畑、石の家、神殿、木 |
+| `js/air.js` | 空、太陽（6月21日ごろの実際の位置）、霧 |
+| `js/textures.js` | 石組み、岩、草の模様（すべて計算。写真は使わない） |
+| `js/town.js` | 画面と操作 |
 
-地震、ほかの形の石、町の景色は、段階1を遊んで決めるまで作らない。
+## データの出典
+- 標高：NASA SRTM（[AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)）
+- 配置：© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)、[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)。`data/site.json` も同じ条件で使える
+
+## 実測ではない所
+- ワイナピチュの頂上の位置と高さ（衛星標高の誤差を、登山道の位置と既知の標高 約2,693m で補正）、ワチュイピチュの高さ
+- 家の壁の高さ、戸口、窓、切妻、石の1つずつの形、木の位置
+- 太陽の神殿、インティワタナ、聖なる岩の形（位置は地図、形は簡略）
