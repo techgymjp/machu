@@ -3,6 +3,7 @@ import { Site } from './site.js';
 import { U, air, sky, mists, sunAt } from './air.js';
 import { setDay } from './day.js';
 import { SHAPES, columns, degBetween } from './shadow-art.js';
+import { snd } from './chord.js';
 import { T, PUZZLES } from './taiyo-config.js';
 const $ = id => document.getElementById(id), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease = t => t * t * (3 - 2 * t), V = (x, y, z) => new THREE.Vector3(x, y, z);
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, stencil: true, powerPreference: 'high-performance' });
@@ -10,10 +11,6 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.3, 20000), hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(), dome = sky();
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06; scene.add(hemi, sun, sun.target, dome);
 
-// ---- 音：ずれている間はにごり、合うほど澄む和音 ----
-const snd = { start() { if (this.c) { this.c.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const c = this.c = new A(); c.resume(); this.g = c.createGain(); this.g.gain.value = 0; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1100; this.g.connect(f).connect(c.destination); this.o = [146.8, 220, 293.7, 370].map((q, i) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = q; g.gain.value = [0.5, 0.35, 0.25, 0.2][i]; o.connect(g).connect(this.g); o.start(); return [o, q]; }); },
-  set(move, near) { if (!this.c) return; const t = this.c.currentTime; this.g.gain.setTargetAtTime(0.02 * move + 0.10 * near * (0.35 + 0.65 * move), t, 0.12); this.o.forEach(([o, q], i) => o.frequency.setTargetAtTime(q * (1 + (1 - near) * [0, 0.021, -0.034, 0.047][i]), t, 0.08)); },
-  solved() { if (!this.c) return; const c = this.c, t = c.currentTime; this.g.gain.setTargetAtTime(0, t, 0.5); [293.7, 440, 587.3, 740, 880].forEach((q, i) => { const o = c.createOscillator(), g = c.createGain(), a = t + i * 0.13; o.frequency.value = q; g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(0.09, a + 0.02); g.gain.exponentialRampToValueAtTime(0.0005, a + 3.2); o.connect(g).connect(c.destination); o.start(a); o.stop(a + 3.3); }); } };
 
 const want = { h: 12, d: 0 };
 let site, no = 0, P, goal, cur = { h: 12, d: 0 }, shown = { h: 0, d: 99 }, state = 'load', st = 0, hold = 0, ptr = null, speed = 0, view, tw = null, art = null, near = 0, free = false;

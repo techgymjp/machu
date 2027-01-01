@@ -43,12 +43,12 @@ export class Site {
     this.rough = wallMat(rough, 1.7); this.fine = wallMat(fine, 1); this.ground = this.groundMaterial();
     await tick('山を作っています'); const M = 7.5, n = Math.round(2900 / M) + 1, box = (m) => (x0, y0, x1, y1) => this.inCity(x0, y0, m) && this.inCity(x1, y1, m);
     this.mesh(n, n, i => -1450 + i * M, j => -1450 + j * M, (x, y) => this.midH(x, y) - (this.inCity(x, y, 1) ? 1.5 : 0), box(9), () => 0, this.ground);
-    const f = this.d.far, N = 181, S = 2 * f.half / (N - 1), lim = 1330; this.mesh(N, N, i => -f.half + i * S, j => -f.half + j * S, (x, y) => this.grid(f, x, y) + this.fract(x, y, 900) * 28 - (Math.max(Math.abs(x), Math.abs(y)) < 1450 ? 45 : 0), (a, b, c, e) => Math.max(Math.abs(a), Math.abs(b), Math.abs(c), Math.abs(e)) < lim, () => 0, this.ground);
+    const f = this.d.far, N = 181, S = 2 * f.half / (N - 1), lim = 1330; this.farMesh = this.mesh(N, N, i => -f.half + i * S, j => -f.half + j * S, (x, y) => this.grid(f, x, y) + this.fract(x, y, 900) * 28 - (Math.max(Math.abs(x), Math.abs(y)) < 1450 ? 45 : 0), (a, b, c, e) => Math.max(Math.abs(a), Math.abs(b), Math.abs(c), Math.abs(e)) < lim, () => 0, this.ground);
     await tick('段々畑を作っています'); const c = this.c;
     // 高い石垣の真下では、地面の急な三角形を抜き、石垣だけを見せる
     const by = new Set(); this.d.walls.forEach(pl => { for (let i = 0; i < pl.length - 1; i++) { const [ax, ay] = pl[i], [bx, b2] = pl[i + 1], n = Math.ceil(Math.hypot(bx - ax, b2 - ay) * 2); for (let k = 0; k <= n; k++) { const x = Math.floor(ax + (bx - ax) * k / n), y = Math.floor(ay + (b2 - ay) * k / n); for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) by.add((y + v) * 4096 + x + u); } } });
     const tall = (x, y) => { if (!by.has(y * 4096 + x)) return false; const q = [this.cityH(x, y), this.cityH(x + 1, y), this.cityH(x, y + 1), this.cityH(x + 1, y + 1)]; return Math.max(...q) - Math.min(...q) > 1.9; };
-    this.mesh(c.nx, c.ny, i => c.x0 + i, j => c.y0 + j, (x, y, k) => c.h[k] / 50 + 2000 - Y0 + (c.m[k] === 1 || c.m[k] === 3 ? 0 : (this.n(x * 0.21 + 60, y * 0.21 + 60) - 0.5) * 0.5), tall, k => 1 + c.m[k], this.ground).receiveShadow = true;
+    this.cityMesh = this.mesh(c.nx, c.ny, i => c.x0 + i, j => c.y0 + j, (x, y, k) => c.h[k] / 50 + 2000 - Y0 + (c.m[k] === 1 || c.m[k] === 3 ? 0 : (this.n(x * 0.21 + 60, y * 0.21 + 60) - 0.5) * 0.5), tall, k => 1 + c.m[k], this.ground); this.cityMesh.receiveShadow = true;
     this.terraces(); await tick('石の家を建てています'); this.houses(); this.landmarks(); await tick('木を植えています'); this.plants();
     return this.group;
   }
@@ -72,7 +72,8 @@ export class Site {
           float g1=step(1.5,vK)*step(vK,2.5), path=smoothstep(2.5,3.,vK)*(1.-smoothstep(3.,3.6,vK)), flr=smoothstep(3.5,4.,vK);
           vec3 wild=mix(forest,rock,cliff); float hw=mix(can*2.2,r*3.2+r2*.8,cliff);
           vec3 open=mix(mix(grass,forest*1.5,smoothstep(.80,.60,up)*(1.-g1)),rock,smoothstep(.66,.46,up)); open=mix(open,dirt,max(path*.85,flr*.45*b.a));
-          float cx=max(abs(p.x-10.)-170.,abs(-p.z+10.)-215.); float k=city*(1.-smoothstep(-40.,18.,cx+(mid-.5)*50.));
+          float cx=max(abs(p.x-10.)-170.,abs(-p.z+10.)-215.); float k=city*(1.-smoothstep(-40.,18.,cx+(mid-.5)*50.)); k=max(k,city*(1.-smoothstep(22.,34.,length(p.xz-vec2(-64.9,-205.1)))));   // 聖なる岩の広場は芝生
+         
           diffuseColor.rgb=mix(wild,open,k); gH=mix(hw,b.b*.05*smoothstep(60.,8.,dist)+mid*.12+r2*.3*smoothstep(.66,.46,up),k)*smoothstep(3500.,300.,dist); diffuseColor.rgb*=mix(1.,.55+.6*can,(1.-k)*(1.-cliff)); }`)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=bumpN(normal,gH,1.);');
     });
@@ -127,7 +128,7 @@ export class Site {
       this.lump(x, y, z - 2.6, 5.6, 3.1, 5.2, 3); this.lump(x, y, z + 0.1, 1.9, 0.75, 1.3, 8);
       for (let i = 0; i < N; i++) { const a = -1.9 + i / N * 4.1, b = -1.9 + (i + 1) / N * 4.1, w = i === 14 || i === 25, pt = (t, r, h) => [x + Math.cos(t) * (r - h * 0.05), z + h, -(y + Math.sin(t) * (r - h * 0.05))], band = (h0, h1) => { const u = i * 0.42; F.quad(pt(a, R0, h0), pt(b, R0, h0), pt(b, R0, h1), pt(a, R0, h1), 0.42, h0, h1, 1.02, u); F.quad(pt(a, R0 - th, h0), pt(b, R0 - th, h0), pt(b, R0 - th, h1), pt(a, R0 - th, h1), 0.42, h0, h1, 0.9, u); F.quad(pt(a, R0, h1), pt(b, R0, h1), pt(b, R0 - th, h1), pt(a, R0 - th, h1), 0.42, 0, 0.8, 1.05, u); }; if (w) { band(-2.4, 1.3); band(2.15, 3.5); } else band(-2.4, 3.5); } }
     { const [x, y] = P.inti, z = this.height(x, y); this.lump(x, y, z + 0.2, 2.5, 1, 2, 21); const g = new THREE.CylinderGeometry(0.36, 0.52, 1.9, 4, 1); g.rotateY(0.6); const m = new THREE.Mesh(g, this.rockMat()); m.position.set(x + 0.3, z + 1.8, -y); m.castShadow = true; this.group.add(m); }
-    { const [x, y] = P.sacred, z = this.height(x, y), s = new THREE.Shape(); [[-4.2, -1], [4.2, -1], [4.1, 0.9], [3, 1.6], [1.9, 2.1], [0.6, 3.3], [-0.5, 3.0], [-1.6, 2.2], [-2.8, 2.4], [-3.9, 1.1]].forEach((p, i) => i ? s.lineTo(...p) : s.moveTo(...p)); const g = new THREE.ExtrudeGeometry(s, { depth: 0.6, bevelSize: 0.3, bevelThickness: 0.35, bevelSegments: 3 }), m = new THREE.Mesh(g, this.rockMat()); m.position.set(x, z, -y); m.rotation.y = 0.5; m.castShadow = true; this.group.add(m); }
+    { const [x, y] = P.sacred, z = this.height(x, y), s = new THREE.Shape(); [[-4.2, -1], [4.2, -1], [4.1, 0.9], [3, 1.6], [1.9, 2.1], [0.6, 3.3], [-0.5, 3.0], [-1.6, 2.2], [-2.8, 2.4], [-3.9, 1.1]].forEach((p, i) => i ? s.lineTo(...p) : s.moveTo(...p)); const g = new THREE.ExtrudeGeometry(s, { depth: 0.6, bevelSize: 0.3, bevelThickness: 0.35, bevelSegments: 3 }), m = new THREE.Mesh(g, this.rockMat()); m.position.set(x, z, -y); m.rotation.y = 0.5; m.castShadow = true; this.group.add(m); this.sacred = m; }
     F.done(this.fine, this.group);
     for (let i = 0; i < 90; i++) { const x = -14 + (this.n(i * 3.3, 1) - 0.5) * 62, y = -62 + (this.n(i * 2.9, 5) - 0.5) * 60, r = 0.5 + this.n(i * 4.1, 9) ** 2 * 2.3, k = Math.round(y - this.c.y0) * this.c.nx + Math.round(x - this.c.x0); if (this.c.m[k] > 1) continue; this.lump(x, y, this.height(x, y) + r * 0.2, r * 1.3, r * 0.9, r, i + 100, i); }   // 石切り場
   }
