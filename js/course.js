@@ -71,9 +71,15 @@ export class Course {
   }
 }
 export class Run {
-  constructor(course) { Object.assign(this, { c: course, s: 0, lane: 0, u: 0, y: 0, vy: 0, air: false, cargo: C.cargo, coins: 0, safe: 0, slow: 1, t: 0, want: 0, state: 'run', ft: 0, hits: 0, chain: 0, boost: 0, parcel: null, last: null, near: 0, falls: 0, ev: [] }); this.eaten = new Set(); this.seen = new Set(); this.got = new Set(); this.gone = new Set(); this.roll = new Map(); }
+  constructor(course) { Object.assign(this, { c: course, s: 0, lane: 0, u: 0, y: 0, vy: 0, air: false, cargo: C.cargo, coins: 0, safe: 0, slow: 1, t: 0, want: 0, state: 'run', ft: 0, hits: 0, chain: 0, boost: 0, parcel: null, last: null, near: 0, falls: 0, revived: 0, ev: [] }); this.eaten = new Set(); this.seen = new Set(); this.got = new Set(); this.gone = new Set(); this.roll = new Map(); }
   move(d) { if (this.state !== 'run') return; const l = clamp(this.lane + d, -1, 1); if (l !== this.lane) { this.last = { t: this.t, from: this.lane }; this.lane = l; this.ev.push(['side', d]); } }
   hop() { this.want = 0.16; }
+  // 荷物を1つ取り戻して、なくした所から続ける（1回の配達で C.revive 回まで）
+  get canRevive() { return this.state === 'lost' && this.revived < C.revive; }
+  revive() {
+    if (!this.canRevive) return false; const o = this.y < -0.5 ? this.pit : null; if (o) { this.s = o.s + o.len + 1.2; if (o.kind === 'edge' || o.kind === 'span') this.lane = 0; }
+    Object.assign(this, { state: 'run', cargo: 1, revived: this.revived + 1, u: this.lane * C.lane, y: 1.2, vy: 0, air: true, ft: 0, want: 0, slow: 0.55, boost: 0, parcel: null, last: null, safe: C.safe + 1.5 }); this.ev.push(['back']); return true;
+  }
   get stars() { return [this.state === 'goal', this.state === 'goal' && this.cargo === C.cargo, this.state === 'goal' && this.got.size >= Math.ceil(this.c.coins.length * C.share)]; }
   get v() { return this.c.speed(this.s) * this.slow * (this.boost > 0 ? C.dash : 1); }
   place(o) { return o.kind === 'roll' || o.kind === 'condor' ? o.s + (this.roll.get(o.id) ?? (o.kind === 'roll' ? 16 : 22)) : o.s; }   // 転がる石とコンドルは、近づくと前から来る

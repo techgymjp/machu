@@ -1,0 +1,8 @@
+{
+  "appId": "jp.techgym.machu",
+  "appName": "リャマ便",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#39424a"
+  }
+}

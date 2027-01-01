@@ -72,7 +72,7 @@ export class Site {
           float g1=step(1.5,vK)*step(vK,2.5), path=smoothstep(2.5,3.,vK)*(1.-smoothstep(3.,3.6,vK)), flr=smoothstep(3.5,4.,vK);
           vec3 wild=mix(forest,rock,cliff); float hw=mix(can*2.2,r*3.2+r2*.8,cliff);
           vec3 open=mix(mix(grass,forest*1.5,smoothstep(.80,.60,up)*(1.-g1)),rock,smoothstep(.66,.46,up)); open=mix(open,dirt,max(path*.85,flr*.45*b.a));
-          float cx=max(abs(p.x-10.)-170.,abs(-p.z+10.)-215.); float k=city*(1.-smoothstep(-40.,18.,cx+(mid-.5)*50.)); k=max(k,city*(1.-smoothstep(22.,34.,length(p.xz-vec2(-64.9,-205.1)))));   // 聖なる岩の広場は芝生
+          float cx=max(abs(p.x-10.)-170.,abs(-p.z+10.)-215.); float k=city*(1.-smoothstep(-40.,18.,cx+(mid-.5)*50.)); k=max(k,city*(1.-smoothstep(22.,34.,length(p.xz-vec2(-64.9,-205.1))))); k=max(k,city*(1.-smoothstep(95.,150.,length(p.xz-vec2(70.,236.)))));   // 聖なる岩の広場と、見張り小屋の上の斜面は芝生
          
           diffuseColor.rgb=mix(wild,open,k); gH=mix(hw,b.b*.05*smoothstep(60.,8.,dist)+mid*.12+r2*.3*smoothstep(.66,.46,up),k)*smoothstep(3500.,300.,dist); diffuseColor.rgb*=mix(1.,.55+.6*can,(1.-k)*(1.-cliff)); }`)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=bumpN(normal,gH,1.);');

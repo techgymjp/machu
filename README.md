@@ -22,8 +22,34 @@
 | `js/run.js` | リャマ便の画面、操作、進み方 |
 | `js/course.js` | コース、障害物、当たり判定、自動で走るお手本の計算（画面に触らない） |
 | `data/music/`、`tools/make_music.cjs`、`tools/andes.mjs` | アンデス風のオリジナル曲と、それを計算で作る道具 |
+| `js/ads.js` | アプリの広告（Web 版では何もしない） |
+| `scripts/build-web.js` | アプリに入れるファイルを `www/` にまとめる |
 | `js/llama.js` | リャマの形と動き |
 | `js/run-sound.js` | ひづめ、コイン、鳴き声、風、雨 |
+
+## Android 版
+[Capacitor](https://capacitorjs.com/) でゲームのファイルをアプリに同梱しているので、ネットにつながっていなくても遊べる。構成は techgymjp/jet-fighter と同じ。
+
+- パッケージ名：`jp.techgym.machu`（Google Play に一度公開すると変えられない）　画面：縦に固定、全画面
+- 動作確認用の APK：https://github.com/techgymjp/machu/releases/tag/android-latest （直接：https://github.com/techgymjp/machu/releases/latest/download/machu.apk ）
+
+<img src="docs/apk-qr.png" alt="リリース画面の QR コード" width="180">
+
+- `main` に push すると、`.github/workflows/android.yml` がテスト広告の APK を作り、上の Release を差し替える。アップロード鍵の Secrets 4つがあれば、Google Play 用の署名付き AAB（本番の広告）も作り、Actions の Artifacts に `machu-release-aab` として置く
+- 手元で作る：`npm ci` → `npm run android:sync` → `npm run android:open`
+- 戻るボタン：走っている間はひと休み、そのほかの画面ではアプリを終わる
+
+### 広告（アプリだけ。Web 版には出ない）
+| 種類 | 出す場面 |
+|---|---|
+| バナー | 最初の画面、ひと休み、結果の画面の下。走っている間は出さない |
+| 全画面 | 「走る」「つづける」「もう一度」「もどる」「やめる」「次の便へ」のたび（次の便へ進んだ直後の「走る」では、続けて出さない） |
+| ごほうび | 荷物が全部なくなった時、見ると荷物を1つ取り戻して、その場から続けられる（1回の配達で1度だけ。案内は8秒で消える） |
+
+- 広告ユニット ID は `js/ads.js` の `production`（**まだ空。空の種類は本番で出ない**）、AdMob のアプリ ID は `android/app/src/main/res/values/strings.xml`（**今は Google のテスト用**）。Google Play に出す前に、両方をリャマ便の ID に差し替える
+- 本番の広告を自分でタップしない
+- アイコンは `docs/store/icon-source.png` から `tools/make_icons.py` で作る。画面の文字を変えたら `tools/make_font.py` で書体を作り直す
+- ストアの文章と画像：`docs/store/`
 
 ## データの出典
 - 標高：NASA SRTM（[AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)）
@@ -33,3 +59,6 @@
 - ワイナピチュの頂上の位置と高さ（衛星標高の誤差を、登山道の位置と既知の標高 約2,693m で補正）、ワチュイピチュの高さ
 - 家の壁の高さ、戸口、窓、切妻、石の1つずつの形、木の位置
 - 太陽の神殿、インティワタナ、聖なる岩の形（位置は地図、形は簡略）
+
+## ライセンス
+著作権はテックジム株式会社に帰属し、許可のない複製、改変、公開、販売を禁止している（受講生の学習目的は可）。詳しくは `LICENSE`。Three.js、しっぽり明朝、地図のデータは、それぞれのライセンスに従う
