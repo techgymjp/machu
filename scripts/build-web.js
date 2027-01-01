@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.join(root, 'www'), app = process.argv.includes('--app'), file = (...p) => path.join(out, ...p);
 fs.rmSync(out, { recursive: true, force: true });
-for (const item of ['index.html', 'js', 'data', 'vendor', 'fonts', ...(app ? [] : ['town.html', 'llama.html'])]) fs.cpSync(path.join(root, item), file(item), { recursive: true });
+for (const item of ['index.html', 'js', 'data', 'vendor', 'fonts', ...(app ? [] : ['town.html', 'llama.html', 'ogp.jpg'])]) fs.cpSync(path.join(root, item), file(item), { recursive: true });
 // Google Play 用のビルドでだけ、本番の広告を使う
 const mode = process.env.ADMOB_MODE === 'production' ? 'production' : 'test', version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'))).version;
 const label = process.env.VERSION_CODE ? `v${process.env.VERSION_NAME || version} (build ${process.env.VERSION_CODE})` : 'dev';
