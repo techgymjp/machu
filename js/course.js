@@ -15,10 +15,15 @@ export class Course {
     this.stage = stage; const land = this.land = stage.far ? hillside(site, stage.route) : site; const P = stage.route, p = []; for (let i = 0; i < P.length - 1; i++) { const q = k => P[clamp(k, 0, P.length - 1)], [a, b, c, d] = [q(i - 1), q(i), q(i + 1), q(i + 2)]; for (let k = 0; k < 60; k++) { const t = k / 60, f = j => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3); p.push([f(0), f(1)]); } } p.push(P[P.length - 1]);
     const o = [p[0]]; let l = 0; for (let i = 1; i < p.length; i++) { let [x, y] = p[i - 1]; const dx = p[i][0] - x, dy = p[i][1] - y, n = Math.hypot(dx, dy); let t = DS - l; while (t <= n) { o.push([x + dx * t / n, y + dy * t / n]); t += DS; } l = n - (t - DS); }
     this.p = o; this.n = o.length; this.len = (this.n - 1) * DS;
-    let h = o.map(([x, y]) => land.cityH(x, y)); for (let r = 0; r < (stage.far ? 2000 : 700); r++) h = h.map((v, i) => (h[Math.max(0, i - 1)] + 2 * v + h[Math.min(h.length - 1, i + 1)]) / 4); this.h = h.map(v => v + 0.5); this.plan();
+    let h = o.map(([x, y]) => land.cityH(x, y)); for (let r = 0; r < (stage.far ? 2000 : 700); r++) h = h.map((v, i) => (h[Math.max(0, i - 1)] + 2 * v + h[Math.min(h.length - 1, i + 1)]) / 4); this.h = h.map(v => v + 0.5); this.hs = this.h; this.ledges = [];
+    const w = stage.show; if (w?.kind === 'terrace') {   // 手前を高くして、平らな段と段差を作る。hs はカメラ用のなだらかな高さ
+      const a = w.s / DS, n = w.len / DS, ease = t => t * t * (3 - 2 * t), top = this.h[a] + w.rise, end = this.h[a + n], step = (top - end) / w.drops; this.drop = step; const up = this.h.map((v, i) => i <= a ? v + w.rise * ease(clamp((i - a) / 84 + 1)) : v);
+      this.h = up.map((v, i) => i > a && i <= a + n ? top - step * (Math.floor((i - a - 1) * w.drops / n) + 1) : v); this.hs = up.map((v, i) => i > a && i <= a + n ? top + (end - top) * (i - a) / n : v); for (let k = 0; k < w.drops; k++) this.ledges.push(w.s + k * w.len / w.drops);
+    } this.plan();
   }
   frame(s) { const a = clamp(s / DS, 0, this.n - 1.001), i = a | 0, t = a - i, p = this.p[i], q = this.p[i + 1], k0 = this.p[Math.max(0, i - 4)], k1 = this.p[Math.min(this.n - 1, i + 5)], L = Math.hypot(k1[0] - k0[0], k1[1] - k0[1]) || 1, fx = (k1[0] - k0[0]) / L, fy = (k1[1] - k0[1]) / L, ex = s < 0 ? s : s > this.len ? s - this.len : 0; return { x: p[0] + (q[0] - p[0]) * t + fx * ex, y: p[1] + (q[1] - p[1]) * t + fy * ex, h: this.h[i] + (this.h[i + 1] - this.h[i]) * t, fx, fy }; }
-  slope(s) { return (this.frame(s + 2).h - this.frame(s - 2).h) / 4; }
+  soft(s) { const a = clamp(s / DS, 0, this.n - 1.001), i = a | 0; return this.hs[i] + (this.hs[i + 1] - this.hs[i]) * (a - i); }
+  slope(s) { const w = this.stage.show; if (w?.kind === 'terrace' && s > w.s - 2.5 && s < w.s + w.len) return 0; return (this.frame(s + 2).h - this.frame(s - 2).h) / 4; }
   at(s, u, y = 0) { const f = this.frame(s); return [f.x + f.fy * u, f.y - f.fx * u, f.h + y]; }   // 右が正
   speed(s) { const v = this.stage.speed; return v[0] + (v[1] - v[0]) * clamp(s / this.len); }
   plan() {
@@ -38,9 +43,15 @@ export class Course {
     }
   }
   scene({ kind, s, len }, line, add) {
-    if (kind === 'gate') { add({ s, kind: 'post', lane: -1 }); add({ s, kind: 'post', lane: 1 }); line(s - 16, s + 12, 0); }
+    this.more(this.stage.show, line, add); if (kind === 'gate') { add({ s, kind: 'post', lane: -1 }); add({ s, kind: 'post', lane: 1 }); line(s - 16, s + 12, 0); }
     if (kind === 'span') { add({ s, kind, len }); add({ s: s + len * 0.55, kind: 'gap', len: 3.4, hang: true }); line(s - 14, s + len * 0.55 - 5, 0); line(s + len * 0.55 - 1, s + len * 0.55 + 4.4, 0, 1.15); line(s + len * 0.55 + 8, s + len + 4, 0); }
     if (kind === 'water') { for (const [k, ...l] of [[0.3, -1, 0], [0.62, 1, 0], [0.93, -1, 1]]) for (const v of l) add({ s: s + len * k, kind: 'rock', lane: v }); line(s, s + len * 0.42, 1); line(s + len * 0.5, s + len * 0.74, -1); line(s + len * 0.84, s + len + 4, 0); }
+  }
+  more({ kind, s, len, drops }, line, add) {
+    if (kind === 'terrace') { const L = len / drops, free = [1, -1, 0, 0]; line(s - 14, s - 1, free[0]); for (let k = 0; k < drops; k++) { const b = s + k * L, v = this.speed(b); for (let x = 1; x < 9.5; x += 2.1) { const t = x / v, y = this.drop + C.leap * t - C.gravity / 2 * t * t; if (y > 0) this.coins.push({ s: b + x, lane: free[k], y: y + 0.75 }); } if (k < 3) for (const l of [-1, 0, 1]) if (l !== free[k]) add({ s: b + L - 2.2, kind: 'rock', lane: l }); } }
+    if (kind === 'tunnel') { add({ s: s + len * 0.42, kind: 'rock', lane: -1 }); add({ s: s + len * 0.42, kind: 'rock', lane: 0 }); add({ s: s + len * 0.86, kind: 'rock', lane: 1 }); line(s + 1, s + len * 0.56, 1); line(s + len * 0.7, s + len + 6, 0); }
+    if (kind === 'stars') [[-1, 1], [1, 0], [-1, 1]].forEach(([l, f], k) => { add({ s: s + 6 + k * 20, kind: 'edge', lane: l, len: 12 }); line(s + 2 + k * 20, s + 18 + k * 20, f); });
+    if (kind === 'slide') [[-1, 0], [1], [0, 1], [-1], [0, -1]].forEach((v, k) => { for (const l of v) add({ s: s + 3 + k * 14, kind: 'roll', lane: l, big: true }); line(s - 1 + k * 14, s + 7 + k * 14, [1, 0, -1, 0, 1][k]); });
   }
   wet(s) { const o = this.stage.show; return o?.kind === 'water' && s > o.s && s < o.s + o.len; }
   solid(s, lane) { for (const o of this.things) if (s >= o.s && s < o.s + (o.len || 0)) { if (o.kind === 'gap' || o.kind === 'bridge') return false; if (o.kind === 'span' && lane) return false; if (o.kind === 'edge' && o.lane === lane) return false; } return true; }
@@ -49,7 +60,7 @@ export class Course {
   carve() {
     const site = this.land, c = site.c, R = 13, best = new Map(); for (let i = -32; i < this.n + 36; i++) { const { x, y } = this.frame(i * DS); for (let v = -R; v <= R; v++) for (let u = -R; u <= R; u++) { const a = Math.round(x - c.x0) + u, b = Math.round(y - c.y0) + v; if (a < 1 || b < 1 || a >= c.nx - 1 || b >= c.ny - 1) continue; const k = b * c.nx + a, d = Math.hypot(a + c.x0 - x, b + c.y0 - y), q = best.get(k); if (!q || d < q[0]) best.set(k, [d, i, a + c.x0, b + c.y0]); } }
     for (const [k, [d, i, x, y]] of best) {
-      const s = i * DS, f = this.frame(s), u = (x - f.x) * f.fy - (y - f.y) * f.fx, w = clamp((R - d) / 7), old = c.h[k] / 50 + 2000 - 2430; let t = old + (this.h[clamp(i, 0, this.n - 1)] - 0.75 - old) * (w * w * (3 - 2 * w)); let deep = 0;
+      const s = i * DS, f = this.frame(s), u = (x - f.x) * f.fy - (y - f.y) * f.fx, w = clamp((R - d) / 7), old = c.h[k] / 50 + 2000 - 2430; const g = clamp(i, 0, this.n - 1), base = this.ledges.length ? Math.min(...[-2, -1, 0, 1, 2].map(k => this.h[clamp(g + k, 0, this.n - 1)])) : this.h[g]; let t = old + (base - 0.75 - old) * (w * w * (3 - 2 * w)); let deep = 0;
       for (const o of this.things) { if ((o.kind === 'gap' && !o.hang) || o.kind === 'bridge' || o.kind === 'span') { const e = o.kind === 'bridge' ? 4.5 : 0.4, q = Math.max(o.s - e - s, s - o.s - o.len - e); deep = Math.max(deep, (o.kind === 'span' ? 17 : 13) * clamp(1 - q / 1.6) * clamp((R - d) / 4)); } if (o.kind === 'edge') { const q = Math.max(o.s - s, s - o.s - o.len); deep = Math.max(deep, 11 * clamp(1 - q / 2) * clamp((u * o.lane - 0.9) / 1.2) * clamp((R - d) / 3)); } }
       c.h[k] = Math.round((t - deep + 430) * 50); if (d < 9 && c.m[k] !== 0) c.m[k] = 1;
     }
@@ -73,7 +84,7 @@ export class Run {
     const c = this.c; this.t += dt; this.safe = Math.max(0, this.safe - dt); this.want = Math.max(0, this.want - dt);
     if (this.state === 'fall') { this.ft += dt; this.y -= (4 + this.ft * 16) * dt; this.s += dt * 2.5; if (this.ft > 0.95) { const o = this.pit; this.hurt(o); if (this.state !== 'lost') { this.state = 'run'; this.s = o.s + o.len + 1.2; this.lane = o.kind === 'edge' || o.kind === 'span' ? 0 : this.lane; this.u = this.lane * C.lane; this.y = 1.2; this.vy = 0; this.air = true; this.safe = C.safe + 0.5; this.ev.push(['back']); } } return; }
     if (this.state !== 'run') return;
-    this.slow = Math.min(1, this.slow + dt * 0.5); if (this.boost > 0) { const b = this.boost - dt; this.boost = b > 0 || (this.air || [-1, 0, 1].every(l => c.solid(this.s, l) && c.solid(this.s + 7, l)) ? b > 0 : true) ? Math.max(0.01, b) : 0; if (!this.boost) { this.safe = Math.max(this.safe, 0.7); this.ev.push(['calm']); } } { const g = c.stage.show; if (this.boost > 0 && g?.kind === 'gate' && g.s > this.s && g.s - this.s < 20) this.lane = 0; } this.s += this.v * dt; this.u += (this.lane * C.lane - this.u) * (1 - Math.exp(-dt * (c.stage.turn ?? C.turn)));
+    this.slow = Math.min(1, this.slow + dt * 0.5); if (this.boost > 0) { const b = this.boost - dt; this.boost = b > 0 || (this.air || [-1, 0, 1].every(l => c.solid(this.s, l) && c.solid(this.s + 7, l)) ? b > 0 : true) ? Math.max(0.01, b) : 0; if (!this.boost) { this.safe = Math.max(this.safe, 0.7); this.ev.push(['calm']); } } { const g = c.stage.show; if (this.boost > 0 && g?.kind === 'gate' && g.s > this.s && g.s - this.s < 20) this.lane = 0; } const from = this.s; this.s += this.v * dt; for (const b of c.ledges) if (this.s > b && from < b + DS) { if (!this.air) { this.air = true; this.vy = C.leap; this.y = 0; this.ev.push(['drop']); } this.y += c.frame(clamp(from, b, b + DS)).h - c.frame(clamp(this.s, b, b + DS)).h; } this.u += (this.lane * C.lane - this.u) * (1 - Math.exp(-dt * (c.stage.turn ?? C.turn)));
     if (this.want > 0 && !this.air) { this.vy = C.jump; this.air = true; this.want = 0; this.ev.push(['jump']); }
     if (this.air) { this.vy -= C.gravity * dt; this.y += this.vy * dt; if (this.y <= 0) { const ln = Math.round(this.u / C.lane); if (this.boost > 0 || c.solid(this.s, ln)) { this.y = 0; this.vy = 0; this.air = false; this.ev.push(['land']); } } }
     const ln = clamp(Math.round(this.u / C.lane), -1, 1);
