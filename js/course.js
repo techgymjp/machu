@@ -2,6 +2,8 @@
 import { C, STAGES } from './run-config.js';
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const DS = 0.5;
+// 便は、1つ前の便を完走すると開く。一度完走した便は、ずっと開いている
+export const isOpen = (stars, i) => i === 0 || !!stars[i - 1]?.[0] || !!stars[i]?.[0];
 // 町の外を走る便のための、1メートルごとの細かい地形。町の地形と同じ使い方ができる
 function hillside(site, route) {
   const M = 46, xs = route.map(p => p[0]), ys = route.map(p => p[1]), x0 = Math.floor(Math.min(...xs) - M), y0 = Math.floor(Math.min(...ys) - M), x1 = Math.ceil(Math.max(...xs) + M), y1 = Math.ceil(Math.max(...ys) + M), nx = x1 - x0 + 1, ny = y1 - y0 + 1, h = new Int32Array(nx * ny), L = Object.create(site);

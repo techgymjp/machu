@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Site } from '../js/site.js';
-import { Course, Run, bot } from '../js/course.js';
+import { Course, Run, bot, isOpen } from '../js/course.js';
 import { C, STAGES, WEAR } from '../js/run-config.js';
 const J = fs.readFileSync(new URL('../data/site.json', import.meta.url)), site = new Site(JSON.parse(J));
 const play = (c, f, hz = 60) => { const r = new Run(c); for (let i = 0; i < hz * 120 && (r.state === 'run' || r.state === 'fall'); i++) { f?.(r, i); r.step(1 / hz); } return r; };
@@ -17,3 +17,4 @@ test('落とした荷物は、先で拾うと戻る', () => { const r = new Run(
 test('トウモロコシの間は、ぶつからず、落ちない', () => { const r = new Run(new Course(site)); for (let i = 0; i < 60 * 40 && r.state === 'run'; i++) { r.boost = 1; r.step(1 / 60); } assert.equal(r.cargo, C.cargo); assert.equal(r.falls, 0); });
 test('ぶつかる直前によけると、コインがもらえる', () => { const r = new Run(new Course(site)), o = r.c.things.find(o => o.kind === 'rock'); r.s = o.s - 4.5; r.lane = o.lane; r.u = o.lane * C.lane; r.move(o.lane === 1 ? -1 : 1); for (let i = 0; i < 40; i++) r.step(1 / 60); assert.equal(r.near, 1); assert.equal(r.cargo, C.cargo); });
 test('着がえは、値段の順に並ぶ', () => WEAR.forEach((w, i) => assert.ok(!i || w.price > WEAR[i - 1].price)));
+test('便は、前の便を完走すると開き、完走した便は開いたまま', () => { const y = [true, false, false]; assert.deepEqual([0, 1, 2].map(i => isOpen([[], [], []], i)), [true, false, false]); assert.deepEqual([0, 1, 2].map(i => isOpen([y, [], []], i)), [true, true, false]); assert.deepEqual([0, 1, 2, 3].map(i => isOpen([[], [], y, []], i)), [true, false, true, true]); });
