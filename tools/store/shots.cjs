@@ -11,9 +11,9 @@ const x=await b.newContext({viewport:feat?{width:ogp?1200:1024,height:ogp?630:50
 await p.route('**/nf/**',r=>r.fulfill({path:path.join(process.env.FONTS,new URL(r.request().url()).pathname)}));
 await p.addInitScript(()=>{localStorage.setItem('llama-save',JSON.stringify({coins:486,own:[0,1,2],wear:0,stars:Array(7).fill([true,true,true]),best:Array(7).fill(0)}));const o=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,c){return o.call(this,t,/webgl/.test(t)?{...c,preserveDrawingBuffer:true}:c)};window.DPR=1});
 await p.goto('http://localhost:8123/?lang=ja&b='+B);await p.waitForFunction(()=>window.llama,null,{timeout:58000});await p.addStyleTag({content:CSS});
-await p.evaluate(([s,wear,feat])=>{const c=document.createElement('div');c.id='cap';document.body.append(c);const f=document.createElement('div');f.id='feat';f.innerHTML='<div><b></b><b></b><i></i></div>';document.body.append(f);if(feat)document.body.classList.add('feat');
+await p.evaluate(([s,wear,feat,ogp])=>{const c=document.createElement('div');c.id='cap';document.body.append(c);const f=document.createElement('div');f.id='feat';f.innerHTML='<div><b></b><b></b><i></i></div>';document.body.append(f);if(feat)document.body.classList.add('feat');if(ogp)f.style.display='none';
  if(s){llama.go();const auto=()=>{for(let i=0;i<9000&&(s<0?llama.state=='run':llama.run.s<s);i++)llama.step(1/60)};llama.auto=true;auto();if(s<0)for(let i=0;i<-s;i++)llama.step(1/60)}
- if(wear)document.getElementById('dress').click()},[+s,n.includes('wear'),feat]);
+ if(wear)document.getElementById('dress').click()},[+s,n.includes('wear'),feat,ogp]);
 // いちど高い細かさで描いて、止める
 await p.evaluate(()=>new Promise(r=>{const R=llama.renderer,o=R.render.bind(R);let k=0;R.render=(a,c)=>{if(k++<1){R.setPixelRatio(devicePixelRatio);const H=innerHeight-(document.body.matches('.feat,[data-state=title]')?0:84);R.setSize(innerWidth,H,false);c.aspect=innerWidth/H;c.updateProjectionMatrix();R.shadowMap.needsUpdate=true;o(a,c);R.render=()=>{};llama.pause&&(llama.step0=1);setTimeout(r,50)}}}));
 await p.evaluate(s=>{const st=llama.state;if(st=='run'){const f=window.requestAnimationFrame;window.requestAnimationFrame=()=>0}},s);
