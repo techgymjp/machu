@@ -49,7 +49,9 @@
 - 広告ユニット ID は `js/ads.js` の `production`、AdMob のアプリ ID は `android/app/src/main/res/values/strings.xml`
 - 本番の広告を自分でタップしない
 - アイコンは `docs/store/icon-source.png` から `tools/make_icons.py` で作る。画面の文字を変えたら `tools/make_font.py` で書体を作り直す
-- ストアの文章と画像：`docs/store/`
+- 15言語に対応（`js/i18n.js`、文言は `js/lang/`）。文言を変えたら `tools/make_lang_fonts.py` で書体を作り直す
+- ストアの掲載文は `tools/store/text/` を直して `python3 tools/store/make_listings.py`、画像は `tools/store/shots.cjs` で撮り直す（`docs/store/play/`）
+- Google Play への登録と申請は、techgymjp/play-publisher の Actions から行う
 
 ## データの出典
 - 標高：NASA SRTM（[AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)）
