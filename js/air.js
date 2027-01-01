@@ -24,6 +24,7 @@ export function air(mat, extra) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + AIR).replace('#include <opaque_fragment>', 'outgoingLight=airMix(outgoingLight);\n#include <opaque_fragment>');
     extra?.(s);
   };
+  mat.customProgramCacheKey = () => 'air' + (extra ? extra.toString() : '');   // 中身のちがう素材が、混ざらないように
   return mat;
 }
 export function sky() {

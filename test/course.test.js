@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { Site } from '../js/site.js';
+import { Course, Run, bot } from '../js/course.js';
+import { C } from '../js/run-config.js';
+const J = fs.readFileSync(new URL('../data/site.json', import.meta.url)), site = new Site(JSON.parse(J));
+const play = (c, f, hz = 60) => { const r = new Run(c); for (let i = 0; i < hz * 120 && (r.state === 'run' || r.state === 'fall'); i++) { f?.(r, i); r.step(1 / hz); } return r; };
+for (const m of [false, true]) for (const hz of [60, 24]) test(`お手本は、荷物を落とさずに完走できる（左右${m ? '逆' : 'そのまま'}、毎秒${hz}回）`, () => { const r = play(new Course(site, m), bot, hz); assert.equal(r.state, 'goal', `${r.state} ${r.s}`); assert.equal(r.cargo, C.cargo, JSON.stringify(r.ev.filter(e => e[0] === 'hit' || e[0] === 'fall'))); assert.ok(r.t > 40 && r.t < 75, String(r.t)); assert.ok(r.coins > 30, String(r.coins)); });
+test('何もしないと、荷物がなくなる', () => assert.equal(play(new Course(site)).state, 'lost'));
+test('町の門、広場を通り、聖なる岩の近くに着く', () => { const c = new Course(site), P = site.d.places, d = q => Math.min(...c.p.map(p => Math.hypot(p[0] - q[0], p[1] - q[1]))); assert.ok(d(P.gate) < 9 && d(P.three) < 16 && d(P.sacred) < 12, [d(P.gate), d(P.three), d(P.sacred)].join()); });
+test('道は急すぎず、地形は道より低くなる', () => { const s = new Site(JSON.parse(J)), c = new Course(s); c.carve(s); for (let q = 0; q < c.len; q += 2) { assert.ok(Math.abs(c.slope(q)) < .5, `${q} ${c.slope(q)}`); for (const u of [-2, 0, 2]) { const [x, y, h] = c.at(q, u); assert.ok(s.cityH(x, y) < h - .05, `${q} ${u} ${s.cityH(x, y) - h}`); } } assert.ok(s.d.houses.length > 80); });
