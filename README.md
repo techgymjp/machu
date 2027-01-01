@@ -46,7 +46,7 @@
 | 全画面 | 「走る」「つづける」「もう一度」「もどる」「やめる」「次の便へ」のたび（次の便へ進んだ直後の「走る」では、続けて出さない） |
 | ごほうび | 荷物が全部なくなった時、見ると荷物を1つ取り戻して、その場から続けられる（1回の配達で1度だけ。案内は8秒で消える） |
 
-- 広告ユニット ID は `js/ads.js` の `production`（**全画面とごほうびはまだ空。空の種類は本番で出ない**）、AdMob のアプリ ID は `android/app/src/main/res/values/strings.xml`。Google Play に出す前に、残りの広告ユニット ID を入れる
+- 広告ユニット ID は `js/ads.js` の `production`（**ごほうびはまだ空。空の種類は本番で出ない**）、AdMob のアプリ ID は `android/app/src/main/res/values/strings.xml`。Google Play に出す前に、残りの広告ユニット ID を入れる
 - 本番の広告を自分でタップしない
 - アイコンは `docs/store/icon-source.png` から `tools/make_icons.py` で作る。画面の文字を変えたら `tools/make_font.py` で書体を作り直す
 - ストアの文章と画像：`docs/store/`
