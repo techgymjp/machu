@@ -42,7 +42,7 @@ export class Site {
     const wallMat = (t, b) => air(new THREE.MeshStandardMaterial({ map: t.map, bumpMap: t.bump, bumpScale: b, vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }));
     this.rough = wallMat(rough, 1.7); this.fine = wallMat(fine, 1); this.ground = this.groundMaterial();
     await tick('山を作っています'); const M = 7.5, n = Math.round(2900 / M) + 1, box = (m) => (x0, y0, x1, y1) => this.inCity(x0, y0, m) && this.inCity(x1, y1, m);
-    this.mesh(n, n, i => -1450 + i * M, j => -1450 + j * M, (x, y) => this.midH(x, y) - (this.inCity(x, y, 1) ? 1.5 : 0), box(9), () => 0, this.ground);
+    this.mesh(n, n, i => -1450 + i * M, j => -1450 + j * M, (x, y) => this.midH(x, y) - (this.inCity(x, y, 1) ? 1.5 : 0) - (this.sink ? this.sink(x, y) : 0), box(9), () => 0, this.ground);
     const f = this.d.far, N = 181, S = 2 * f.half / (N - 1), lim = 1330; this.farMesh = this.mesh(N, N, i => -f.half + i * S, j => -f.half + j * S, (x, y) => this.grid(f, x, y) + this.fract(x, y, 900) * 28 - (Math.max(Math.abs(x), Math.abs(y)) < 1450 ? 45 : 0), (a, b, c, e) => Math.max(Math.abs(a), Math.abs(b), Math.abs(c), Math.abs(e)) < lim, () => 0, this.ground);
     await tick('段々畑を作っています'); const c = this.c;
     // 高い石垣の真下では、地面の急な三角形を抜き、石垣だけを見せる
@@ -130,7 +130,7 @@ export class Site {
     { const [x, y] = P.inti, z = this.height(x, y); this.lump(x, y, z + 0.2, 2.5, 1, 2, 21); const g = new THREE.CylinderGeometry(0.36, 0.52, 1.9, 4, 1); g.rotateY(0.6); const m = new THREE.Mesh(g, this.rockMat()); m.position.set(x + 0.3, z + 1.8, -y); m.castShadow = true; this.group.add(m); }
     { const [x, y] = P.sacred, z = this.height(x, y), s = new THREE.Shape(); [[-4.2, -1], [4.2, -1], [4.1, 0.9], [3, 1.6], [1.9, 2.1], [0.6, 3.3], [-0.5, 3.0], [-1.6, 2.2], [-2.8, 2.4], [-3.9, 1.1]].forEach((p, i) => i ? s.lineTo(...p) : s.moveTo(...p)); const g = new THREE.ExtrudeGeometry(s, { depth: 0.6, bevelSize: 0.3, bevelThickness: 0.35, bevelSegments: 3 }), m = new THREE.Mesh(g, this.rockMat()); m.position.set(x, z, -y); m.rotation.y = 0.5; m.castShadow = true; this.group.add(m); this.sacred = m; }
     this.shrineMesh = F.done(this.fine, this.group);
-    for (let i = 0; i < 90; i++) { const x = -14 + (this.n(i * 3.3, 1) - 0.5) * 62, y = -62 + (this.n(i * 2.9, 5) - 0.5) * 60, r = 0.5 + this.n(i * 4.1, 9) ** 2 * 2.3, k = Math.round(y - this.c.y0) * this.c.nx + Math.round(x - this.c.x0); if (this.c.m[k] > 1) continue; this.lump(x, y, this.height(x, y) + r * 0.2, r * 1.3, r * 0.9, r, i + 100, i); }   // 石切り場
+    for (let i = 0; i < 90; i++) { const x = -14 + (this.n(i * 3.3, 1) - 0.5) * 62, y = -62 + (this.n(i * 2.9, 5) - 0.5) * 60, r = 0.5 + this.n(i * 4.1, 9) ** 2 * 2.3, k = Math.round(y - this.c.y0) * this.c.nx + Math.round(x - this.c.x0); if (this.c.m[k] > 1 || (this.clear && this.clear(x, y) < 3.4 + r * 1.5)) continue; this.lump(x, y, this.height(x, y) + r * 0.2, r * 1.3, r * 0.9, r, i + 100, i); }   // 石切り場
   }
   plants() {
     const g = new THREE.IcosahedronGeometry(1, 2), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const a = P.getX(i), b = P.getY(i), c = P.getZ(i), n = 0.68 + 0.62 * this.n(a * 3.1 + 40, b * 3.1 + c * 4 + 40); P.setXYZ(i, a * n, b * n * 0.95 + 0.35, c * n); } g.computeVertexNormals();

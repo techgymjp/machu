@@ -2,12 +2,18 @@
 import { C, STAGES } from './run-config.js';
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const DS = 0.5;
+// 町の外を走る便のための、1メートルごとの細かい地形。町の地形と同じ使い方ができる
+function hillside(site, route) {
+  const M = 46, xs = route.map(p => p[0]), ys = route.map(p => p[1]), x0 = Math.floor(Math.min(...xs) - M), y0 = Math.floor(Math.min(...ys) - M), x1 = Math.ceil(Math.max(...xs) + M), y1 = Math.ceil(Math.max(...ys) + M), nx = x1 - x0 + 1, ny = y1 - y0 + 1, h = new Int32Array(nx * ny), L = Object.create(site);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = x0 + i, y = y0 + j; let d = 1e9; for (let k = 0; k < route.length - 1; k++) { const [ax, ay] = route[k], bx = route[k + 1][0] - ax, by = route[k + 1][1] - ay, t = clamp(((x - ax) * bx + (y - ay) * by) / (bx * bx + by * by)); d = Math.min(d, Math.hypot(ax + bx * t - x, ay + by * t - y)); } h[j * nx + i] = d < 60 ? Math.round((site.midH(x, y) + 430) * 50) : 0; }
+  return Object.assign(L, { c: { x0, y0, nx, ny, h, m: new Uint8Array(nx * ny) }, x1, y1, d: { ...site.d, walls: [], houses: [], steps: [] } });
+}
 export class Course {
   constructor(site, stage = STAGES[0]) {
-    this.stage = stage; const P = stage.route, p = []; for (let i = 0; i < P.length - 1; i++) { const q = k => P[clamp(k, 0, P.length - 1)], [a, b, c, d] = [q(i - 1), q(i), q(i + 1), q(i + 2)]; for (let k = 0; k < 60; k++) { const t = k / 60, f = j => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3); p.push([f(0), f(1)]); } } p.push(P[P.length - 1]);
+    this.stage = stage; const land = this.land = stage.far ? hillside(site, stage.route) : site; const P = stage.route, p = []; for (let i = 0; i < P.length - 1; i++) { const q = k => P[clamp(k, 0, P.length - 1)], [a, b, c, d] = [q(i - 1), q(i), q(i + 1), q(i + 2)]; for (let k = 0; k < 60; k++) { const t = k / 60, f = j => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3); p.push([f(0), f(1)]); } } p.push(P[P.length - 1]);
     const o = [p[0]]; let l = 0; for (let i = 1; i < p.length; i++) { let [x, y] = p[i - 1]; const dx = p[i][0] - x, dy = p[i][1] - y, n = Math.hypot(dx, dy); let t = DS - l; while (t <= n) { o.push([x + dx * t / n, y + dy * t / n]); t += DS; } l = n - (t - DS); }
     this.p = o; this.n = o.length; this.len = (this.n - 1) * DS;
-    let h = o.map(([x, y]) => site.cityH(x, y)); for (let r = 0; r < 700; r++) h = h.map((v, i) => (h[Math.max(0, i - 1)] + 2 * v + h[Math.min(h.length - 1, i + 1)]) / 4); this.h = h.map(v => v + 0.5); this.plan();
+    let h = o.map(([x, y]) => land.cityH(x, y)); for (let r = 0; r < (stage.far ? 2000 : 700); r++) h = h.map((v, i) => (h[Math.max(0, i - 1)] + 2 * v + h[Math.min(h.length - 1, i + 1)]) / 4); this.h = h.map(v => v + 0.5); this.plan();
   }
   frame(s) { const a = clamp(s / DS, 0, this.n - 1.001), i = a | 0, t = a - i, p = this.p[i], q = this.p[i + 1], k0 = this.p[Math.max(0, i - 4)], k1 = this.p[Math.min(this.n - 1, i + 5)], L = Math.hypot(k1[0] - k0[0], k1[1] - k0[1]) || 1, fx = (k1[0] - k0[0]) / L, fy = (k1[1] - k0[1]) / L, ex = s < 0 ? s : s > this.len ? s - this.len : 0; return { x: p[0] + (q[0] - p[0]) * t + fx * ex, y: p[1] + (q[1] - p[1]) * t + fy * ex, h: this.h[i] + (this.h[i + 1] - this.h[i]) * t, fx, fy }; }
   slope(s) { return (this.frame(s + 2).h - this.frame(s - 2).h) / 4; }
@@ -28,10 +34,11 @@ export class Course {
   }
   solid(s, lane) { for (const o of this.things) if (s >= o.s && s < o.s + (o.len || 0)) { if (o.kind === 'gap' || o.kind === 'bridge') return false; if (o.kind === 'edge' && o.lane === lane) return false; } return true; }
   // 道の下と両わきの地形をけずる
-  carve(site) {
-    const c = site.c, R = 13, best = new Map(); for (let i = 0; i < this.n; i++) { const [x, y] = this.p[i]; for (let v = -R; v <= R; v++) for (let u = -R; u <= R; u++) { const a = Math.round(x - c.x0) + u, b = Math.round(y - c.y0) + v; if (a < 1 || b < 1 || a >= c.nx - 1 || b >= c.ny - 1) continue; const k = b * c.nx + a, d = Math.hypot(a + c.x0 - x, b + c.y0 - y), q = best.get(k); if (!q || d < q[0]) best.set(k, [d, i, a + c.x0, b + c.y0]); } }
+  dist(x, y) { let b = 1e9; for (let i = 0; i < this.n; i += 4) b = Math.min(b, Math.hypot(this.p[i][0] - x, this.p[i][1] - y)); return b; }
+  carve() {
+    const site = this.land, c = site.c, R = 13, best = new Map(); for (let i = -32; i < this.n + 36; i++) { const { x, y } = this.frame(i * DS); for (let v = -R; v <= R; v++) for (let u = -R; u <= R; u++) { const a = Math.round(x - c.x0) + u, b = Math.round(y - c.y0) + v; if (a < 1 || b < 1 || a >= c.nx - 1 || b >= c.ny - 1) continue; const k = b * c.nx + a, d = Math.hypot(a + c.x0 - x, b + c.y0 - y), q = best.get(k); if (!q || d < q[0]) best.set(k, [d, i, a + c.x0, b + c.y0]); } }
     for (const [k, [d, i, x, y]] of best) {
-      const s = i * DS, f = this.frame(s), u = (x - f.x) * f.fy - (y - f.y) * f.fx, w = clamp((R - d) / 7), old = c.h[k] / 50 + 2000 - 2430; let t = old + (this.h[i] - 0.75 - old) * (w * w * (3 - 2 * w)); let deep = 0;
+      const s = i * DS, f = this.frame(s), u = (x - f.x) * f.fy - (y - f.y) * f.fx, w = clamp((R - d) / 7), old = c.h[k] / 50 + 2000 - 2430; let t = old + (this.h[clamp(i, 0, this.n - 1)] - 0.75 - old) * (w * w * (3 - 2 * w)); let deep = 0;
       for (const o of this.things) { if (o.kind === 'gap' || o.kind === 'bridge') { const e = o.kind === 'bridge' ? 4.5 : 0.4, q = Math.max(o.s - e - s, s - o.s - o.len - e); deep = Math.max(deep, 13 * clamp(1 - q / 1.6) * clamp((R - d) / 4)); } if (o.kind === 'edge') { const q = Math.max(o.s - s, s - o.s - o.len); deep = Math.max(deep, 11 * clamp(1 - q / 2) * clamp((u * o.lane - 0.9) / 1.2) * clamp((R - d) / 3)); } }
       c.h[k] = Math.round((t - deep + 430) * 50); if (d < 9 && c.m[k] !== 0) c.m[k] = 1;
     }
@@ -55,7 +62,7 @@ export class Run {
     const c = this.c; this.t += dt; this.safe = Math.max(0, this.safe - dt); this.want = Math.max(0, this.want - dt);
     if (this.state === 'fall') { this.ft += dt; this.y -= (4 + this.ft * 16) * dt; this.s += dt * 2.5; if (this.ft > 0.95) { const o = this.pit; this.hurt(o); if (this.state !== 'lost') { this.state = 'run'; this.s = o.s + o.len + 1.2; this.lane = o.kind === 'edge' ? 0 : this.lane; this.u = this.lane * C.lane; this.y = 1.2; this.vy = 0; this.air = true; this.safe = C.safe + 0.5; this.ev.push(['back']); } } return; }
     if (this.state !== 'run') return;
-    this.slow = Math.min(1, this.slow + dt * 0.5); if (this.boost > 0) { const b = this.boost - dt; this.boost = b > 0 || (this.air || [-1, 0, 1].every(l => c.solid(this.s, l) && c.solid(this.s + 7, l)) ? b > 0 : true) ? Math.max(0.01, b) : 0; if (!this.boost) { this.safe = Math.max(this.safe, 0.7); this.ev.push(['calm']); } } this.s += this.v * dt; this.u += (this.lane * C.lane - this.u) * (1 - Math.exp(-dt * C.turn));
+    this.slow = Math.min(1, this.slow + dt * 0.5); if (this.boost > 0) { const b = this.boost - dt; this.boost = b > 0 || (this.air || [-1, 0, 1].every(l => c.solid(this.s, l) && c.solid(this.s + 7, l)) ? b > 0 : true) ? Math.max(0.01, b) : 0; if (!this.boost) { this.safe = Math.max(this.safe, 0.7); this.ev.push(['calm']); } } this.s += this.v * dt; this.u += (this.lane * C.lane - this.u) * (1 - Math.exp(-dt * (c.stage.turn ?? C.turn)));
     if (this.want > 0 && !this.air) { this.vy = C.jump; this.air = true; this.want = 0; this.ev.push(['jump']); }
     if (this.air) { this.vy -= C.gravity * dt; this.y += this.vy * dt; if (this.y <= 0) { const ln = Math.round(this.u / C.lane); if (this.boost > 0 || c.solid(this.s, ln)) { this.y = 0; this.vy = 0; this.air = false; this.ev.push(['land']); } } }
     const ln = clamp(Math.round(this.u / C.lane), -1, 1);
