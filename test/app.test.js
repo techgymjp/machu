@@ -22,7 +22,7 @@ test('アプリ用のファイルに、確認用の仕組みと外から読む�
   assert.ok(!/(src|rel="stylesheet" href)="https?:/.test(html)); assert.match(read('www/js/ads-config.js'), /'test'/); assert.match(read('www/js/build-info.js'), /v1\.0\.0 \(build 7\)/);
   for (const m of html.matchAll(/(?:src="|url\()([\w/.-]+)/g)) assert.ok(fs.existsSync(at('www/' + m[1])), m[1]);
 });
-test('本番の広告に、テスト用やほかのゲームの広告が混ざらない', () => { const p = read('js/ads.js').match(/production: \{(.*?)\}/)[1]; assert.ok(!p.includes('3940256099942544')); });
+test('本番の広告に、テスト用やほかのゲームの広告が混ざらない', () => { const p = read('js/ads.js').match(/production: \{(.*?)\}/)[1]; assert.ok(!p.includes('3940256099942544')); const ids = [...p.matchAll(/'(.*?)'/g)].map(m => m[1]); assert.equal(new Set(ids).size, 3); for (const i of ids) assert.match(i, /^ca-app-pub-6411535997477460\/\d{10}$/); assert.match(read('android/app/src/main/res/values/strings.xml'), /ca-app-pub-6411535997477460~8069816144/); });
 test('画面の文字が、同梱した書体に全部ある（足りなければ tools/make_font.py で作り直す）', () => {
   const have = new Set(read('fonts/chars.txt') + '★☆❚'), miss = new Set(); for (const f of ['index.html', ...fs.readdirSync(at('js')).filter(f => f.endsWith('.js')).map(f => 'js/' + f)]) for (const line of read(f).split('\n')) for (const c of line.replace(/(^|\s)\/\/.*$/, '')) if (c.charCodeAt(0) > 0x2000 && !have.has(c)) miss.add(c); assert.equal([...miss].join(''), '');
 });

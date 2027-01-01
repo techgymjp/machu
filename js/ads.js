@@ -4,7 +4,7 @@ const UNITS = {
   // Google 公式のテスト用広告ユニット
   test: { banner: 'ca-app-pub-3940256099942544/9214589741', interstitial: 'ca-app-pub-3940256099942544/1033173712', rewarded: 'ca-app-pub-3940256099942544/5224354917' },
   // リャマ便の広告ユニット。空の種類は、本番では出さない
-  production: { banner: 'ca-app-pub-6411535997477460/1193270819', interstitial: 'ca-app-pub-6411535997477460/2835111819', rewarded: '' },
+  production: { banner: 'ca-app-pub-6411535997477460/1193270819', interstitial: 'ca-app-pub-6411535997477460/2835111819', rewarded: 'ca-app-pub-6411535997477460/3320052343' },
 };
 const RETRY = 20000, cap = globalThis.Capacitor, native = !!cap?.isNativePlatform?.(), AdMob = native ? cap.Plugins?.AdMob : null;
 const testing = globalThis.AD_MODE !== 'production', ids = UNITS[testing ? 'test' : 'production'];
