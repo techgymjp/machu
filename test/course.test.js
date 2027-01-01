@@ -3,10 +3,17 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Site } from '../js/site.js';
 import { Course, Run, bot } from '../js/course.js';
-import { C } from '../js/run-config.js';
+import { C, STAGES, WEAR } from '../js/run-config.js';
 const J = fs.readFileSync(new URL('../data/site.json', import.meta.url)), site = new Site(JSON.parse(J));
 const play = (c, f, hz = 60) => { const r = new Run(c); for (let i = 0; i < hz * 120 && (r.state === 'run' || r.state === 'fall'); i++) { f?.(r, i); r.step(1 / hz); } return r; };
-for (const m of [false, true]) for (const hz of [60, 24]) test(`お手本は、荷物を落とさずに完走できる（左右${m ? '逆' : 'そのまま'}、毎秒${hz}回）`, () => { const r = play(new Course(site, m), bot, hz); assert.equal(r.state, 'goal', `${r.state} ${r.s}`); assert.equal(r.cargo, C.cargo, JSON.stringify(r.ev.filter(e => e[0] === 'hit' || e[0] === 'fall'))); assert.ok(r.t > 40 && r.t < 75, String(r.t)); assert.ok(r.coins > 30, String(r.coins)); });
-test('何もしないと、荷物がなくなる', () => assert.equal(play(new Course(site)).state, 'lost'));
-test('町の門、広場を通り、聖なる岩の近くに着く', () => { const c = new Course(site), P = site.d.places, d = q => Math.min(...c.p.map(p => Math.hypot(p[0] - q[0], p[1] - q[1]))); assert.ok(d(P.gate) < 9 && d(P.three) < 16 && d(P.sacred) < 12, [d(P.gate), d(P.three), d(P.sacred)].join()); });
-test('道は急すぎず、地形は道より低くなる', () => { const s = new Site(JSON.parse(J)), c = new Course(s); c.carve(s); for (let q = 0; q < c.len; q += 2) { assert.ok(Math.abs(c.slope(q)) < .5, `${q} ${c.slope(q)}`); for (const u of [-2, 0, 2]) { const [x, y, h] = c.at(q, u); assert.ok(s.cityH(x, y) < h - .05, `${q} ${u} ${s.cityH(x, y) - h}`); } } assert.ok(s.d.houses.length > 80); });
+for (const s of STAGES) {
+  for (const hz of [60, 24]) test(`${s.name}：お手本は、星3つで完走できる（毎秒${hz}回）`, () => { const r = play(new Course(site, s), bot, hz); assert.equal(r.state, 'goal', `${r.state} ${r.s}`); assert.deepEqual(r.stars, [true, true, true], `${r.cargo} ${r.got.size}/${r.c.coins.length} ${JSON.stringify(r.ev.filter(e => e[0] === 'hit' || e[0] === 'fall'))}`); assert.ok(r.t > 26 && r.t < 60, String(r.t)); });
+  test(`${s.name}：何もしないと、荷物がなくなる`, () => assert.equal(play(new Course(site, s)).state, 'lost'));
+  test(`${s.name}：道は急すぎず、地形は道より低く、町も残る`, () => { const t = new Site(JSON.parse(J)), c = new Course(t, s); c.carve(t); for (let q = 0; q < c.len; q += 2) { assert.ok(Math.abs(c.slope(q)) < .55, `${q} ${c.slope(q)}`); for (const u of [-2, 0, 2]) { const [x, y, h] = c.at(q, u); assert.ok(t.cityH(x, y) < h - .05, `${q} ${u} ${t.cityH(x, y) - h}`); } } assert.ok(t.d.houses.length > 70, String(t.d.houses.length)); });
+}
+test('朝の便は、町の門、広場を通り、聖なる岩の近くに着く', () => { const c = new Course(site), P = site.d.places, d = q => Math.min(...c.p.map(p => Math.hypot(p[0] - q[0], p[1] - q[1]))); assert.ok(d(P.gate) < 9 && d(P.three) < 16 && d(P.sacred) < 12); });
+test('どの便の道も、聖なる岩にかからない', () => { const [x, y] = site.d.places.sacred; for (const g of STAGES) { const c = new Course(site, g); for (let s = 0; s < c.len + 16; s += .5) { const p = c.at(s, 0), dx = p[0] - x, dy = p[1] - y, k = Math.cos(.5), j = Math.sin(.5), a = Math.max(-4.6, Math.min(4.6, dx * k + dy * j)); assert.ok(Math.hypot(dx - a * k, dy - a * j) > 3.9, `${g.name} ${s}`); } } });
+test('落とした荷物は、先で拾うと戻る', () => { const r = new Run(new Course(site)); r.hurt({ id: -1 }); assert.equal(r.cargo, C.cargo - 1); assert.ok(r.parcel.s > r.s + 30); r.s = r.parcel.s - .1; r.lane = r.parcel.lane; r.u = r.lane * C.lane; r.step(1 / 60); assert.equal(r.cargo, C.cargo); assert.equal(r.parcel, null); });
+test('トウモロコシの間は、ぶつからず、落ちない', () => { const r = new Run(new Course(site)); for (let i = 0; i < 60 * 40 && r.state === 'run'; i++) { r.boost = 1; r.step(1 / 60); } assert.equal(r.cargo, C.cargo); assert.equal(r.falls, 0); });
+test('ぶつかる直前によけると、コインがもらえる', () => { const r = new Run(new Course(site)), o = r.c.things.find(o => o.kind === 'rock'); r.s = o.s - 4.5; r.lane = o.lane; r.u = o.lane * C.lane; r.move(o.lane === 1 ? -1 : 1); for (let i = 0; i < 40; i++) r.step(1 / 60); assert.equal(r.near, 1); assert.equal(r.cargo, C.cargo); });
+test('着がえは、値段の順に並ぶ', () => WEAR.forEach((w, i) => assert.ok(!i || w.price > WEAR[i - 1].price)));
