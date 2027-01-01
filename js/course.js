@@ -23,7 +23,10 @@ export class Course {
   speed(s) { const v = this.stage.speed; return v[0] + (v[1] - v[0]) * clamp(s / this.len); }
   plan() {
     const PLAN = this.stage.plan, pace = this.stage.pace; this.things = []; this.coins = []; this.corn = []; let s = this.stage.speed[0] * C.lead, id = 0; const end = this.len - 24, line = (a, b, lane, arc = 0) => { for (let q = a; q <= b; q += 2.2) this.coins.push({ s: q, lane, y: 0.75 + arc * Math.sin(Math.PI * clamp((q - a) / (b - a))) }); };
+    const show = this.stage.show; let shown = !show;
     for (let i = 0; s < end; i++) {
+      // 見せ場の前後はあけて、ほかの障害物と重ねない
+      if (!shown) { const [k, ...v] = PLAN[i % PLAN.length], room = k === 'corn' ? 24 : k === 'edge' ? v[1] + 8 : k === 'gap' || k === 'bridge' ? v[0] + 13 : 15; if (s + room > show.s - (show.kind === 'span' ? 14 : 4)) { this.scene(show, line, o => this.things.push({ id: id++, ...o })); shown = true; s = show.s + show.len + this.speed(show.s) * pace[0]; } }
       const [kind, ...v] = PLAN[i % PLAN.length], V = this.speed(s), add = o => this.things.push({ id: id++, s, kind, ...o });
       if (kind === 'corn') { this.corn.push({ s, lane: v[0] }); line(s + 4, s + 22, v[0]); s += 16; }
       else if (kind === 'coins') { line(s - 6, s + 7, v[0]); }
@@ -34,14 +37,20 @@ export class Course {
       s += V * (pace[0] + (pace[1] - pace[0]) * clamp(s / this.len));
     }
   }
-  solid(s, lane) { for (const o of this.things) if (s >= o.s && s < o.s + (o.len || 0)) { if (o.kind === 'gap' || o.kind === 'bridge') return false; if (o.kind === 'edge' && o.lane === lane) return false; } return true; }
+  scene({ kind, s, len }, line, add) {
+    if (kind === 'gate') { add({ s, kind: 'post', lane: -1 }); add({ s, kind: 'post', lane: 1 }); line(s - 16, s + 12, 0); }
+    if (kind === 'span') { add({ s, kind, len }); add({ s: s + len * 0.55, kind: 'gap', len: 3.4, hang: true }); line(s - 14, s + len * 0.55 - 5, 0); line(s + len * 0.55 - 1, s + len * 0.55 + 4.4, 0, 1.15); line(s + len * 0.55 + 8, s + len + 4, 0); }
+    if (kind === 'water') { for (const [k, ...l] of [[0.3, -1, 0], [0.62, 1, 0], [0.93, -1, 1]]) for (const v of l) add({ s: s + len * k, kind: 'rock', lane: v }); line(s, s + len * 0.42, 1); line(s + len * 0.5, s + len * 0.74, -1); line(s + len * 0.84, s + len + 4, 0); }
+  }
+  wet(s) { const o = this.stage.show; return o?.kind === 'water' && s > o.s && s < o.s + o.len; }
+  solid(s, lane) { for (const o of this.things) if (s >= o.s && s < o.s + (o.len || 0)) { if (o.kind === 'gap' || o.kind === 'bridge') return false; if (o.kind === 'span' && lane) return false; if (o.kind === 'edge' && o.lane === lane) return false; } return true; }
   // 道の下と両わきの地形をけずる
   dist(x, y) { let b = 1e9; for (let i = 0; i < this.n; i += 4) b = Math.min(b, Math.hypot(this.p[i][0] - x, this.p[i][1] - y)); return b; }
   carve() {
     const site = this.land, c = site.c, R = 13, best = new Map(); for (let i = -32; i < this.n + 36; i++) { const { x, y } = this.frame(i * DS); for (let v = -R; v <= R; v++) for (let u = -R; u <= R; u++) { const a = Math.round(x - c.x0) + u, b = Math.round(y - c.y0) + v; if (a < 1 || b < 1 || a >= c.nx - 1 || b >= c.ny - 1) continue; const k = b * c.nx + a, d = Math.hypot(a + c.x0 - x, b + c.y0 - y), q = best.get(k); if (!q || d < q[0]) best.set(k, [d, i, a + c.x0, b + c.y0]); } }
     for (const [k, [d, i, x, y]] of best) {
       const s = i * DS, f = this.frame(s), u = (x - f.x) * f.fy - (y - f.y) * f.fx, w = clamp((R - d) / 7), old = c.h[k] / 50 + 2000 - 2430; let t = old + (this.h[clamp(i, 0, this.n - 1)] - 0.75 - old) * (w * w * (3 - 2 * w)); let deep = 0;
-      for (const o of this.things) { if (o.kind === 'gap' || o.kind === 'bridge') { const e = o.kind === 'bridge' ? 4.5 : 0.4, q = Math.max(o.s - e - s, s - o.s - o.len - e); deep = Math.max(deep, 13 * clamp(1 - q / 1.6) * clamp((R - d) / 4)); } if (o.kind === 'edge') { const q = Math.max(o.s - s, s - o.s - o.len); deep = Math.max(deep, 11 * clamp(1 - q / 2) * clamp((u * o.lane - 0.9) / 1.2) * clamp((R - d) / 3)); } }
+      for (const o of this.things) { if ((o.kind === 'gap' && !o.hang) || o.kind === 'bridge' || o.kind === 'span') { const e = o.kind === 'bridge' ? 4.5 : 0.4, q = Math.max(o.s - e - s, s - o.s - o.len - e); deep = Math.max(deep, (o.kind === 'span' ? 17 : 13) * clamp(1 - q / 1.6) * clamp((R - d) / 4)); } if (o.kind === 'edge') { const q = Math.max(o.s - s, s - o.s - o.len); deep = Math.max(deep, 11 * clamp(1 - q / 2) * clamp((u * o.lane - 0.9) / 1.2) * clamp((R - d) / 3)); } }
       c.h[k] = Math.round((t - deep + 430) * 50); if (d < 9 && c.m[k] !== 0) c.m[k] = 1;
     }
     const near = (x, y, r) => this.p.some(([a, b], i) => !(i % 2) && Math.hypot(a - x, b - y) < r);
@@ -62,19 +71,19 @@ export class Run {
     for (let s = this.s + 44; s < this.c.len - 20; s += 2) { if (this.c.things.some(o => s > o.s - 7 && s < o.s + (o.len || 0) + 7)) continue; this.parcel = { s, lane: (Math.round(s) % 3) - 1 }; return; } }
   step(dt) {
     const c = this.c; this.t += dt; this.safe = Math.max(0, this.safe - dt); this.want = Math.max(0, this.want - dt);
-    if (this.state === 'fall') { this.ft += dt; this.y -= (4 + this.ft * 16) * dt; this.s += dt * 2.5; if (this.ft > 0.95) { const o = this.pit; this.hurt(o); if (this.state !== 'lost') { this.state = 'run'; this.s = o.s + o.len + 1.2; this.lane = o.kind === 'edge' ? 0 : this.lane; this.u = this.lane * C.lane; this.y = 1.2; this.vy = 0; this.air = true; this.safe = C.safe + 0.5; this.ev.push(['back']); } } return; }
+    if (this.state === 'fall') { this.ft += dt; this.y -= (4 + this.ft * 16) * dt; this.s += dt * 2.5; if (this.ft > 0.95) { const o = this.pit; this.hurt(o); if (this.state !== 'lost') { this.state = 'run'; this.s = o.s + o.len + 1.2; this.lane = o.kind === 'edge' || o.kind === 'span' ? 0 : this.lane; this.u = this.lane * C.lane; this.y = 1.2; this.vy = 0; this.air = true; this.safe = C.safe + 0.5; this.ev.push(['back']); } } return; }
     if (this.state !== 'run') return;
-    this.slow = Math.min(1, this.slow + dt * 0.5); if (this.boost > 0) { const b = this.boost - dt; this.boost = b > 0 || (this.air || [-1, 0, 1].every(l => c.solid(this.s, l) && c.solid(this.s + 7, l)) ? b > 0 : true) ? Math.max(0.01, b) : 0; if (!this.boost) { this.safe = Math.max(this.safe, 0.7); this.ev.push(['calm']); } } this.s += this.v * dt; this.u += (this.lane * C.lane - this.u) * (1 - Math.exp(-dt * (c.stage.turn ?? C.turn)));
+    this.slow = Math.min(1, this.slow + dt * 0.5); if (this.boost > 0) { const b = this.boost - dt; this.boost = b > 0 || (this.air || [-1, 0, 1].every(l => c.solid(this.s, l) && c.solid(this.s + 7, l)) ? b > 0 : true) ? Math.max(0.01, b) : 0; if (!this.boost) { this.safe = Math.max(this.safe, 0.7); this.ev.push(['calm']); } } { const g = c.stage.show; if (this.boost > 0 && g?.kind === 'gate' && g.s > this.s && g.s - this.s < 20) this.lane = 0; } this.s += this.v * dt; this.u += (this.lane * C.lane - this.u) * (1 - Math.exp(-dt * (c.stage.turn ?? C.turn)));
     if (this.want > 0 && !this.air) { this.vy = C.jump; this.air = true; this.want = 0; this.ev.push(['jump']); }
     if (this.air) { this.vy -= C.gravity * dt; this.y += this.vy * dt; if (this.y <= 0) { const ln = Math.round(this.u / C.lane); if (this.boost > 0 || c.solid(this.s, ln)) { this.y = 0; this.vy = 0; this.air = false; this.ev.push(['land']); } } }
     const ln = clamp(Math.round(this.u / C.lane), -1, 1);
-    if (this.y <= 0 && !(this.boost > 0) && !c.solid(this.s, ln)) { const o = c.things.find(o => o.len && o.kind !== 'wall' && this.s >= o.s && this.s < o.s + o.len); if (this.safe > 0.2 && o.kind === 'edge') { this.lane = 0; } else { this.state = 'fall'; this.ft = 0; this.pit = o; this.falls++; this.ev.push(['fall']); return; } }
+    if (this.y <= 0 && !(this.boost > 0) && !c.solid(this.s, ln)) { const o = c.things.find(o => o.len && o.kind !== 'wall' && (o.kind !== 'span' || ln) && this.s >= o.s && this.s < o.s + o.len); if (this.safe > 0.2 && o.kind === 'edge') { this.lane = 0; } else { this.state = 'fall'; this.ft = 0; this.pit = o; this.falls++; this.ev.push(['fall']); return; } }
     for (const o of c.things) {
       if ((o.kind === 'roll' || o.kind === 'condor') && o.s - this.s < 30 && !this.gone.has(o.id)) { const q = this.roll.get(o.id) ?? (o.kind === 'roll' ? 16 : 22); this.roll.set(o.id, Math.max(-40, q - dt * c.speed(this.s) * (o.kind === 'roll' ? 0.62 : 0.8))); }
-      if (this.gone.has(o.id) || o.kind === 'gap' || o.kind === 'bridge' || o.kind === 'edge') continue; const d = this.place(o) - this.s;
+      if (this.gone.has(o.id) || o.kind === 'gap' || o.kind === 'bridge' || o.kind === 'edge' || o.kind === 'span') continue; const d = this.place(o) - this.s;
       if (d < -0.9 && !this.seen.has(o.id)) { this.seen.add(o.id); if (this.last && o.lane === this.last.from && this.t - this.last.t < C.close && this.safe <= 0) { this.near++; this.coins += C.bonus; this.ev.push(['near', o]); } }
       if (Math.abs(d) > 0.8 + (o.kind === 'friend' ? 0.35 : 0)) continue;
-      if (o.kind !== 'wall' && Math.abs(this.u - o.lane * C.lane) > 0.95) continue; if (this.y > (o.kind === 'condor' ? 9 : o.kind === 'wall' ? 0.5 : o.kind === 'friend' ? 1.15 : 0.85)) continue; if (this.boost > 0) { this.gone.add(o.id); this.ev.push(['smash', o]); continue; } if (this.safe > 0) continue; this.gone.add(o.id); this.hurt(o); if (this.state === 'lost') return;
+      if (o.kind !== 'wall' && Math.abs(this.u - o.lane * C.lane) > 0.95) continue; if (this.y > (o.kind === 'condor' ? 9 : o.kind === 'wall' ? 0.5 : o.kind === 'friend' ? 1.15 : 0.85)) continue; if (this.boost > 0 && o.kind === 'post') continue; if (this.boost > 0) { this.gone.add(o.id); this.ev.push(['smash', o]); continue; } if (this.safe > 0) continue; this.gone.add(o.id); this.hurt(o); if (this.state === 'lost') return;
     }
     c.coins.forEach((o, i) => { if (this.got.has(i) || Math.abs(o.s - this.s) > (this.boost > 0 ? 2.5 : 0.95) || (!(this.boost > 0) && (Math.abs(o.lane * C.lane - this.u) > 0.85 || Math.abs(o.y - 0.75 - this.y) > 0.95))) return; this.got.add(i); this.coins++; this.chain++; this.ev.push(['coin', i]); });
     c.corn.forEach((o, i) => { if (this.eaten.has(i) || Math.abs(o.s - this.s) > 0.9 || Math.abs(o.lane * C.lane - this.u) > 0.9 || this.y > 1.2) return; this.eaten.add(i); this.boost = C.boost; this.ev.push(['corn', i]); });
@@ -84,7 +93,7 @@ export class Run {
 }
 // お手本：先を見て、よける・跳ぶ
 export function bot(r) {
-  const c = r.c, v = r.v, bad = l => c.things.some(o => { const d = r.place(o) - r.s; if (o.kind === 'edge') return o.lane === l && d < v * 0.75 && d + o.len > -0.5; return o.lane !== undefined && o.lane === l && !r.gone.has(o.id) && d > -1.3 && d < (o.kind === 'roll' ? v * 1.1 : o.kind === 'condor' ? v * 1.25 : v * 0.75); });
+  const c = r.c, v = r.v, bad = l => c.things.some(o => { const d = r.place(o) - r.s; if (o.kind === 'span') return l !== 0 && d < v * 0.9 && d + o.len > -0.5; if (o.kind === 'edge') return o.lane === l && d < v * 0.75 && d + o.len > -0.5; return o.lane !== undefined && o.lane === l && !r.gone.has(o.id) && d > -1.3 && d < (o.kind === 'roll' ? v * 1.1 : o.kind === 'condor' ? v * 1.25 : v * 0.75); });
   if (bad(r.lane)) { const k = [0, 1, -1].filter(l => !bad(l)).sort((a, b) => Math.abs(a - r.lane) - Math.abs(b - r.lane))[0]; if (k !== undefined) r.move(Math.sign(k - r.lane)); }
   else { const k = c.coins.concat(c.corn).find((o, i) => !r.got.has(i) && o.s - r.s > v * 0.35 && o.s - r.s < v * 1.1); if (k && k.lane !== r.lane && !bad(r.lane + Math.sign(k.lane - r.lane)) && !bad(k.lane)) r.move(Math.sign(k.lane - r.lane)); }
   for (const o of c.things) { const d = o.s - r.s, air = 2 * C.jump / C.gravity * v; if (o.kind === 'wall' && d > 0 && d < air * 0.5) r.hop(); if ((o.kind === 'gap' || o.kind === 'bridge') && d > 0 && d < (air - o.len) * 0.5) r.hop(); }

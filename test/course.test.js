@@ -18,3 +18,10 @@ test('トウモロコシの間は、ぶつからず、落ちない', () => { con
 test('ぶつかる直前によけると、コインがもらえる', () => { const r = new Run(new Course(site)), o = r.c.things.find(o => o.kind === 'rock'); r.s = o.s - 4.5; r.lane = o.lane; r.u = o.lane * C.lane; r.move(o.lane === 1 ? -1 : 1); for (let i = 0; i < 40; i++) r.step(1 / 60); assert.equal(r.near, 1); assert.equal(r.cargo, C.cargo); });
 test('着がえは、値段の順に並ぶ', () => WEAR.forEach((w, i) => assert.ok(!i || w.price > WEAR[i - 1].price)));
 test('便は、前の便を完走すると開き、完走した便は開いたまま', () => { const y = [true, false, false]; assert.deepEqual([0, 1, 2].map(i => isOpen([[], [], []], i)), [true, false, false]); assert.deepEqual([0, 1, 2].map(i => isOpen([y, [], []], i)), [true, true, false]); assert.deepEqual([0, 1, 2, 3].map(i => isOpen([[], [], y, []], i)), [true, false, true, true]); });
+for (const g of STAGES.filter(g => g.show)) test(`${g.name}：見せ場は、ほかの障害物と重ならない`, () => {
+  const c = new Course(site, g), { s, len, kind } = g.show, mine = c.things.filter(o => o.s >= s - .01 && o.s <= s + len); assert.equal(mine.length, { gate: 2, span: 2, water: 6 }[kind]);
+  for (const o of c.things) if (!mine.includes(o)) assert.ok(o.s + (o.len || 0) < s - 3 || o.s > s + len + 8, `${o.kind} ${o.s}`);
+  if (kind === 'span') { assert.ok(c.solid(s + 2, 0) && !c.solid(s + 2, 1) && !c.solid(s + 2, -1)); const r = new Run(c); r.s = s - 1; r.lane = 1; r.u = C.lane; for (let i = 0; i < 200 && r.cargo === 3; i++) r.step(1 / 60); assert.equal(r.cargo, 2); assert.equal(r.lane, 0); assert.ok(r.s > s + len); }
+  if (kind === 'gate') for (const l of [-1, 0, 1]) { const r = new Run(c); r.s = s - 3; r.lane = l; r.u = l * C.lane; for (let i = 0; i < 40; i++) r.step(1 / 60); assert.equal(r.cargo, l ? 2 : 3); }
+});
+test('全力のときも、門はこわさず、くぐる', () => { const c = new Course(site, STAGES[0]), r = new Run(c); r.s = STAGES[0].show.s - 25; r.lane = 1; r.u = C.lane; r.boost = 4; for (let i = 0; i < 150; i++) r.step(1 / 60); assert.equal(r.cargo, 3); assert.ok(!r.ev.some(e => e[0] === 'smash' && e[1].kind === 'post')); });

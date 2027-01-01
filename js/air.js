@@ -3,12 +3,13 @@ import * as THREE from '../vendor/three.module.min.js';
 const NOISE = `float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){return vn(p)*.5+vn(p*2.03+7.)*.25+vn(p*4.1+3.)*.125+vn(p*8.3+1.)*.0625;}`;
-export const U = { sunDir: { value: new THREE.Vector3(0, 1, 0) }, haze: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, zen: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() }, mist: { value: 0.5 }, time: { value: 0 },
+export const U = { sunDir: { value: new THREE.Vector3(0, 1, 0) }, haze: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, zen: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() }, mist: { value: 0.5 }, veil: { value: 0 }, time: { value: 0 },
   fogOn: { value: 0 }, fogTop: { value: 0 }, fogBox: { value: new THREE.Vector4(0, 0, 1, 1) }, fogCol: { value: new THREE.Color(1, 1, 1) }, clearTex: { value: null } };   // 町をおおう霧（ゲーム用）
-const AIR = `uniform vec3 sunDir,haze,glow; uniform float mist,fogOn,fogTop; uniform vec4 fogBox; uniform vec3 fogCol; uniform sampler2D clearTex; varying vec3 vWp;
+const AIR = `uniform vec3 sunDir,haze,glow; uniform float mist,veil,fogOn,fogTop; uniform vec4 fogBox; uniform vec3 fogCol; uniform sampler2D clearTex; varying vec3 vWp;
 vec3 airMix(vec3 c){ vec3 r=vWp-cameraPosition; float d=length(r); vec3 v=r/d; float s=max(0.,dot(v,sunDir));
   float f=1.-exp(-d*(.00005+.00011*mist)); float y0=cameraPosition.y,y1=vWp.y,k=.0062;            // 谷ほど濃い霧
   float a=exp(-(y0+190.)*k),b=exp(-(y1+190.)*k),dy=(y1-y0)*k; float m=abs(dy)<.001?a:(a-b)/dy; f=1.-(1.-f)*exp(-m*d*.00125*mist);
+  f=1.-(1.-f)*exp(-max(0.,d-13.)*veil);   // 走るゲームで、近くまで包む霧
   c=mix(c,haze+glow*(pow(s,6.)*.55+pow(s,40.)*.6),clamp(f,0.,1.));
   if(fogOn>0.){ float cl=smoothstep(0.,.55,texture2D(clearTex,(vWp.xz-fogBox.xy)/fogBox.zw).r); c=mix(c,fogCol*vec3(.76,.81,.87),(1.-cl)*smoothstep(fogTop+12.,fogTop-10.,vWp.y)*fogOn*.985); }
   return c; }`;
@@ -29,11 +30,11 @@ export function air(mat, extra) {
 }
 export function sky() {
   const m = new THREE.Mesh(new THREE.SphereGeometry(16000, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: U, vertexShader: `varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-    fragmentShader: `uniform vec3 sunDir,haze,glow,zen,sunCol; uniform float time,mist; varying vec3 d; ${NOISE} void main(){ vec3 v=normalize(d); float h=max(0.,v.y),s=max(0.,dot(v,sunDir));
+    fragmentShader: `uniform vec3 sunDir,haze,glow,zen,sunCol; uniform float time,mist,veil; varying vec3 d; ${NOISE} void main(){ vec3 v=normalize(d); float h=max(0.,v.y),s=max(0.,dot(v,sunDir));
       vec3 c=mix(haze,zen,1.-exp(-h*4.2)); c+=glow*(pow(s,6.)*.5*exp(-h*1.6)+pow(s,60.)*.8);
       vec2 q=v.xz/(v.y+.13); float n=fbm(q*1.15+time*.004+fbm(q*2.2)*.9), n2=fbm(q*1.15+sunDir.xz*.09+time*.004+fbm(q*2.2)*.9);
       float cl=smoothstep(.44,.70,n)*smoothstep(.0,.16,h)*.85; vec3 cc=haze*1.05+sunCol*.10+glow*.25*pow(s,3.)+sunCol*clamp((n-n2)*1.3,-.05,.22); c=mix(c,cc,cl);
-      c+=sunCol*1.6*smoothstep(.99985,.99995,dot(v,sunDir))*(1.-cl*.8); gl_FragColor=vec4(c,1.);
+      c+=sunCol*1.6*smoothstep(.99985,.99995,dot(v,sunDir))*(1.-cl*.8); c=mix(c,haze,min(1.,veil*24.)); gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` }));
