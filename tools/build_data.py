@@ -113,7 +113,3 @@ if len(sys.argv) > 2:
     import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt; from matplotlib.colors import LightSource
     f, ax = plt.subplots(1, 2, figsize=(20, 12)); ax[0].imshow(LightSource(60, 35).hillshade(h, vert_exag=1.3), cmap='gray', origin='lower', extent=(X0, X1, Y0, Y1))
     g = np.arange(-1500, 1501, 10.); x, y = np.meshgrid(g, g); ax[1].imshow(LightSource(60, 30).hillshade(region(x, y), dx=10, dy=10), cmap='gray', origin='lower', extent=(-1500, 1500, -1500, 1500)); plt.tight_layout(); plt.savefig(sys.argv[2], dpi=60)
-# 聖なる岩から見える、谷の向こうの山（方位 −15〜140度、距離 1.2〜9.5km を、細かい扇形の網で）
-az = np.radians(np.arange(-15, 140.01, .3)); rr = 1200 * (9500 / 1200) ** (np.arange(80) / 79); A, R = np.meshgrid(az, rr); sx, sy = P['sacred']
-q = np.round((far(sx + np.sin(A) * R, sy + np.cos(A) * R) - 2000) * 10).clip(-32768, 32767).astype('<i2')
-json.dump({'az0': -15, 'daz': .3, 'na': len(az), 'r0': 1200, 'r1': 9500, 'nr': 80, 'z': base64.b64encode(q.tobytes()).decode()}, open('data/ridge.json', 'w'))

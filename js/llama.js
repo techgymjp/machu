@@ -1,6 +1,6 @@
 // リャマ。骨格に沿った断面をつないで体を作り、毛は長さのちがう殻を重ねて見せる。前が +z、上が +y、単位はメートル
 import * as THREE from '../vendor/three.module.min.js';
-import { noise2 } from './gap.js';
+import { noise2 } from './noise.js';
 const n2 = noise2(11), V = (x, y, z) => new THREE.Vector3(x, y, z), lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 // 断面 [y, z, 横の半径, 縦の半径, 毛の長さ] を滑らかにつなぐ。x は中心の左右
 function loft(sec, { x = 0, rings = 26, seg = 26, low = 1, wool = 0 } = {}) {

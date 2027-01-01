@@ -1,6 +1,6 @@
 // 実測データ（data/site.json）から、山、段々畑、石の家を組み立てる。x=東、z=南、y=標高−2430m
 import * as THREE from '../vendor/three.module.min.js';
-import { noise2 } from './gap.js';
+import { noise2 } from './noise.js';
 import { air } from './air.js';
 import { groundMap, masonry, thatch } from './textures.js';
 export const Y0 = 2430;
