@@ -54,9 +54,9 @@ export function mists() {
     }` }), L.length), o = new THREE.Object3D();
   L.map(l => l).sort((a, b) => b[1] - a[1]).forEach(([x, y, h, z], i) => { o.position.set(x, h, -y); o.scale.setScalar(z); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.frustumCulled = false; m.renderOrder = 8; return m;
 }
-// 南緯13.16度、6月21日ごろの太陽。h は時刻（太陽の正中を12時とする）
-export function sunAt(h) {
-  const la = -13.163 * Math.PI / 180, de = 23.44 * Math.PI / 180, H = (h - 12) * 15 * Math.PI / 180;
+// 南緯13.16度の太陽。h は時刻（太陽の正中を12時とする）、decl は季節（6月21日ごろ 23.44、12月21日ごろ −23.44）
+export function sunAt(h, decl = 23.44) {
+  const la = -13.163 * Math.PI / 180, de = decl * Math.PI / 180, H = (h - 12) * 15 * Math.PI / 180;
   const up = Math.sin(la) * Math.sin(de) + Math.cos(la) * Math.cos(de) * Math.cos(H), east = -Math.cos(de) * Math.sin(H), north = Math.cos(la) * Math.sin(de) - Math.sin(la) * Math.cos(de) * Math.cos(H);
   return new THREE.Vector3(east, up, -north);
 }
